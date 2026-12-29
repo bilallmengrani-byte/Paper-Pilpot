@@ -1,1 +1,99 @@
-@import "tailwindcss";
+@import 'tailwindcss';
+
+:root {
+  color-scheme: dark;
+  --pp-bg: #0b0d10;
+  --pp-surface: #11151b;
+  --pp-surface-elevated: #1b2230;
+  --pp-text-primary: #f2f2f2;
+  --pp-text-secondary: #a7abb3;
+  --pp-text-muted: #737b87;
+  --pp-accent: #6c8dff;
+  --pp-accent-hover: #7e9bff;
+  --pp-accent-subtle: rgba(108, 141, 255, 0.14);
+  --pp-border: #252c37;
+  --pp-border-strong: #343d4c;
+  --pp-success: #36b37e;
+  --pp-warning: #e5aa50;
+  --pp-danger: #e46d72;
+  --pp-focus-ring: #6c8dff;
+  --pp-shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.35);
+  --pp-shadow-md: 0 8px 24px -4px rgba(0, 0, 0, 0.5);
+  --pp-radius-sm: 6px;
+  --pp-radius-md: 8px;
+  --pp-radius-lg: 10px;
+  --pp-radius-xl: 12px;
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+  --pp-bg: #f7f8fa;
+  --pp-surface: #ffffff;
+  --pp-surface-elevated: #f0f2f6;
+  --pp-text-primary: #161b24;
+  --pp-text-secondary: #626b78;
+  --pp-text-muted: #6b7280;
+  --pp-accent: #4569e8;
+  --pp-accent-hover: #3859d6;
+  --pp-accent-subtle: rgba(69, 105, 232, 0.1);
+  --pp-border: #e2e6ed;
+  --pp-border-strong: #cbd2dd;
+  --pp-success: #1f9d6b;
+  --pp-warning: #c5831f;
+  --pp-danger: #c94a50;
+  --pp-focus-ring: #4569e8;
+  --pp-shadow-sm: 0 1px 2px 0 rgba(22, 27, 36, 0.06);
+  --pp-shadow-md: 0 8px 24px -4px rgba(22, 27, 36, 0.1);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+    background-color: var(--pp-bg);
+    color: var(--pp-text-primary);
+    font-family:
+      Inter,
+      system-ui,
+      -apple-system,
+      BlinkMacSystemFont,
+      'Segoe UI',
+      sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--pp-focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+.pp-skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 100;
+  padding: 10px 16px;
+  background-color: var(--pp-accent);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: var(--pp-radius-md);
+}
+
+.pp-skip-link:focus {
+  left: 16px;
+  top: 16px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

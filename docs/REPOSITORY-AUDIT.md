@@ -31,6 +31,7 @@ This repository is a **single-application web starter**, not a monorepo.
 ```
 
 ### Monorepo / Multi-app Status
+
 - **Monorepo:** No (`pnpm-workspace.yaml`, `turbo.json`, `apps/`, and `packages/` do not exist).
 - **Web app:** Exists only as an empty React + Vite SPA shell (`src/App.tsx` renders an empty `<div>`).
 - **Mobile app (React Native / Expo):** Does **not** exist.
@@ -40,20 +41,22 @@ This repository is a **single-application web starter**, not a monorepo.
 
 ## 2. Runtime, Package Manager & Dependencies
 
-| Tool / Runtime | Detected Status |
-|---|---|
-| Node.js | `v22.24.0` |
-| npm | `10.9.9` |
-| Bun | `1.4.5` (`bun.lock` present) |
-| pnpm | Not installed |
-| `node_modules/` | Present |
-| Git repository | Not initialised (`.git/` missing; no remote configured) |
+| Tool / Runtime  | Detected Status                                         |
+| --------------- | ------------------------------------------------------- |
+| Node.js         | `v22.24.0`                                              |
+| npm             | `10.9.9`                                                |
+| Bun             | `1.4.5` (`bun.lock` present)                            |
+| pnpm            | Not installed                                           |
+| `node_modules/` | Present                                                 |
+| Git repository  | Not initialised (`.git/` missing; no remote configured) |
 
 ### Installed Dependencies (`package.json`)
+
 - **Runtime:** `@google/genai@^2.4.0`, `@tailwindcss/vite@^4.3.3`, `@vitejs/plugin-react@^6.1.1`, `dotenv@^17.2.3`, `express@^4.21.2`, `lucide-react@^0.546.0`, `react@^19.0.1`, `react-dom@^19.0.1`, `vite@^8.3.0` (resolved `8.4.6`).
 - **Dev:** `@types/express@^4.17.21`, `@types/node@^22.14.0`, `@types/react@^19.3.0`, `@types/react-dom@^19.3.0`, `autoprefixer@^10.4.21`, `esbuild@^0.25.0`, `tailwindcss@^4.3.3`, `tsx@^4.21.0`, `typescript@^7.0.2`.
 
 ### Missing Planned Dependencies (not installed yet)
+
 - `zod` (shared runtime validation)
 - `recharts` (analytics charts)
 - `pdfjs-dist` (web PDF rendering)
@@ -62,6 +65,7 @@ This repository is a **single-application web starter**, not a monorepo.
 - Formatter / JS linter (`eslint`, `prettier`)
 
 ### Scripts (`package.json`)
+
 - `dev`: `vite --port=3000 --host=0.0.0.0`
 - `build`: `vite build`
 - `preview`: `vite preview`
@@ -75,6 +79,7 @@ This repository is a **single-application web starter**, not a monorepo.
 ## 3. Existing Working Code vs. Placeholders
 
 ### Working & Preserved Configuration
+
 - `vite.config.ts` — Working Vite 8 config with `@vitejs/plugin-react`, `@tailwindcss/vite`, React dedupe/pre-bundling, `@` path alias, and `copy-unbundled-src-assets` build plugin.
 - `tsconfig.json` — Working TypeScript config for Vite client builds (`noEmit: true`, `jsx: react-jsx`, `isolatedModules: true`).
 - `src/main.tsx` — Working React 19 `createRoot` entry point.
@@ -82,10 +87,12 @@ This repository is a **single-application web starter**, not a monorepo.
 - `.gitignore` — Properly ignores `node_modules/`, `build/`, `dist/`, `coverage/`, `.env*` while keeping `.env.example`.
 
 ### Placeholders (Not Implemented Features)
+
 - `src/App.tsx` — Empty `<div></div>` placeholder.
 - Zero routes, screens, components, stores, hooks, API endpoints, database schemas, or tests exist.
 
 ### Template Branding Cleanup Completed in Phase 01
+
 - `index.html`: Replaced placeholder title/meta tags with `PaperPilot` metadata.
 - `metadata.json`: Populated `name` and `description` for `PaperPilot` (preserved `majorCapabilities` required by the runtime).
 - `.env.example`: Replaced template platform comments with neutral PaperPilot documentation.
@@ -99,15 +106,15 @@ This repository is a **single-application web starter**, not a monorepo.
 
 ## 4. Supabase, Database, Auth & Storage Inspection
 
-| Area | Current State |
-|---|---|
-| `supabase/` directory | Missing |
-| Database migrations | None |
-| PostgreSQL schema / types | None |
-| Authentication | None |
-| Row Level Security (RLS) | None |
-| Private file storage buckets | None |
-| Realtime subscriptions | None |
+| Area                                | Current State                              |
+| ----------------------------------- | ------------------------------------------ |
+| `supabase/` directory               | Missing                                    |
+| Database migrations                 | None                                       |
+| PostgreSQL schema / types           | None                                       |
+| Authentication                      | None                                       |
+| Row Level Security (RLS)            | None                                       |
+| Private file storage buckets        | None                                       |
+| Realtime subscriptions              | None                                       |
 | Supabase env vars in `.env.example` | None (`GEMINI_API_KEY` and `APP_URL` only) |
 
 ---
@@ -116,20 +123,21 @@ This repository is a **single-application web starter**, not a monorepo.
 
 All safe baseline checks were executed before editing docs:
 
-| Check | Command | Exit Code | Actual Result |
-|---|---|---|---|
-| Runtime versions | `node -v && npm -v && bun -v && pnpm -v` | `0` | Node `v22.24.0`, npm `10.9.9`, bun `1.4.5`, pnpm **not found** |
-| Install status | `[ -d node_modules ]` | `0` | `node_modules: present` |
-| Git status | `git status -s` | `128` (handled) | `fatal: not a git repository (or any of the parent directories): .git` |
-| Type check / lint | `npm run lint` (`tsc --noEmit`) | `0` | Passed with no errors |
-| Production build | `npm run build` (`vite build`) | `0` | Passed in 386 ms (`dist/index.html` 0.76 kB, `dist/assets/index-CQ02pdR7.css` 4.28 kB, `dist/assets/index-Djdnx5vO.js` 425.56 kB). Emitted one non-fatal Vite 8 warning: `vite.config.ts:22:40` uses `__dirname` instead of `import.meta.dirname`. |
-| Tests | — | N/A | No test script or test runner configured |
+| Check             | Command                                  | Exit Code       | Actual Result                                                                                                                                                                                                                                      |
+| ----------------- | ---------------------------------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Runtime versions  | `node -v && npm -v && bun -v && pnpm -v` | `0`             | Node `v22.24.0`, npm `10.9.9`, bun `1.4.5`, pnpm **not found**                                                                                                                                                                                     |
+| Install status    | `[ -d node_modules ]`                    | `0`             | `node_modules: present`                                                                                                                                                                                                                            |
+| Git status        | `git status -s`                          | `128` (handled) | `fatal: not a git repository (or any of the parent directories): .git`                                                                                                                                                                             |
+| Type check / lint | `npm run lint` (`tsc --noEmit`)          | `0`             | Passed with no errors                                                                                                                                                                                                                              |
+| Production build  | `npm run build` (`vite build`)           | `0`             | Passed in 386 ms (`dist/index.html` 0.76 kB, `dist/assets/index-CQ02pdR7.css` 4.28 kB, `dist/assets/index-Djdnx5vO.js` 425.56 kB). Emitted one non-fatal Vite 8 warning: `vite.config.ts:22:40` uses `__dirname` instead of `import.meta.dirname`. |
+| Tests             | —                                        | N/A             | No test script or test runner configured                                                                                                                                                                                                           |
 
 ---
 
 ## 6. Comparison with Product Specification Documents
 
 Source documents currently reside at:
+
 - `public/assets/aistudio/PRD_bfd2e6db.md` (expected path in prompt: `docs/PRD.md`)
 - `public/assets/aistudio/ARCHITECTURE_1bce38e5.md` (expected path in prompt: `docs/ARCHITECTURE.md`)
 - `public/assets/aistudio/UI-UX-SPEC_e996fa60.md` (expected path in prompt: `docs/UI-UX-SPEC.md`)
@@ -159,13 +167,13 @@ Source documents currently reside at:
 
 ## 7. Document Conflicts & Ambiguities (Recommended Resolutions)
 
-| Topic | Conflict / Ambiguity | Smallest Sensible Resolution |
-|---|---|---|
-| **Tagline vs. Hero headline** | `PRD.md`: *"Prepare smarter. Understand better. Perform confidently."* vs. `UI-UX-SPEC.md` hero: *"Prepare smarter. Not harder."* | Use *"Prepare smarter. Not harder."* as the Landing hero headline and *"Prepare smarter. Understand better. Perform confidently."* as the brand tagline. |
-| **Navigation bottom section** | `PRD.md` lists `Account: Profile, Settings, Notifications`; `UI-UX-SPEC.md` lists `BOTTOM: Settings, Profile`. | Follow `UI-UX-SPEC.md` for sidebar (`Settings`, `Profile`) and expose `Notifications` via the top header bar and Settings screen. |
-| **Sample data vs. no fake data** | Earlier clarifying answer requested rich sample data, whereas the Master Prompt and `UI-UX-SPEC.md` prohibit inventing student marks/activity/Cambridge papers and require clear `Sample Data` labelling. | Default authenticated/fresh profiles to honest empty states, and offer an explicit **"Load clearly-labelled sample workspace"** action (using strictly original, non-official demo records badged `Sample Data`). |
-| **Specification document paths** | Prompt cites `docs/PRD.md`, `docs/ARCHITECTURE.md`, `docs/UI-UX-SPEC.md`; files live in `public/assets/aistudio/` with hashed names. | Preserve the uploaded files in `public/assets/aistudio/` so no asset paths break; optionally mirror read-only copies to `docs/` only if needed, with this audit documenting their exact source paths. |
-| **Database backend in this environment** | `ARCHITECTURE.md` specifies Supabase + PostgreSQL, but no Supabase project/CLI/env vars exist here. | Design a typed repository interface (`src/lib/repositories/`) with SQL migrations prepared in `supabase/migrations/` and a working local/server persistence adapter so core learning loops work immediately and Supabase can be connected cleanly when provisioned. |
+| Topic                                    | Conflict / Ambiguity                                                                                                                                                                                      | Smallest Sensible Resolution                                                                                                                                                                                                                                        |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Tagline vs. Hero headline**            | `PRD.md`: _"Prepare smarter. Understand better. Perform confidently."_ vs. `UI-UX-SPEC.md` hero: _"Prepare smarter. Not harder."_                                                                         | Use _"Prepare smarter. Not harder."_ as the Landing hero headline and _"Prepare smarter. Understand better. Perform confidently."_ as the brand tagline.                                                                                                            |
+| **Navigation bottom section**            | `PRD.md` lists `Account: Profile, Settings, Notifications`; `UI-UX-SPEC.md` lists `BOTTOM: Settings, Profile`.                                                                                            | Follow `UI-UX-SPEC.md` for sidebar (`Settings`, `Profile`) and expose `Notifications` via the top header bar and Settings screen.                                                                                                                                   |
+| **Sample data vs. no fake data**         | Earlier clarifying answer requested rich sample data, whereas the Master Prompt and `UI-UX-SPEC.md` prohibit inventing student marks/activity/Cambridge papers and require clear `Sample Data` labelling. | Default authenticated/fresh profiles to honest empty states, and offer an explicit **"Load clearly-labelled sample workspace"** action (using strictly original, non-official demo records badged `Sample Data`).                                                   |
+| **Specification document paths**         | Prompt cites `docs/PRD.md`, `docs/ARCHITECTURE.md`, `docs/UI-UX-SPEC.md`; files live in `public/assets/aistudio/` with hashed names.                                                                      | Preserve the uploaded files in `public/assets/aistudio/` so no asset paths break; optionally mirror read-only copies to `docs/` only if needed, with this audit documenting their exact source paths.                                                               |
+| **Database backend in this environment** | `ARCHITECTURE.md` specifies Supabase + PostgreSQL, but no Supabase project/CLI/env vars exist here.                                                                                                       | Design a typed repository interface (`src/lib/repositories/`) with SQL migrations prepared in `supabase/migrations/` and a working local/server persistence adapter so core learning loops work immediately and Supabase can be connected cleanly when provisioned. |
 
 ---
 

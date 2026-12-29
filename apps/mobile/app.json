@@ -1,0 +1,18 @@
+{
+  "expo": {
+    "name": "PaperPilot",
+    "slug": "paperpilot",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0B0D10",
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#0B0D10"
+      }
+    }
+  }
+}

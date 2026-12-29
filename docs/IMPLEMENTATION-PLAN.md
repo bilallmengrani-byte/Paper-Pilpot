@@ -45,19 +45,19 @@ This plan adapts the documented PaperPilot architecture (`ARCHITECTURE.md`, `PRD
 
 ## 2. Existing File Mapping
 
-| Existing File | Target Role in Architecture |
-|---|---|
-| `index.html` | Web document shell (PaperPilot `<title>`, OpenGraph meta, Inter font setup). |
-| `metadata.json` | App descriptor (PaperPilot name/description + server-side capability). |
-| `.env.example` | Environment variable template (updated with Supabase placeholders when introduced). |
-| `package.json` | Web app manifest (`paperpilot`); scripts expanded for `test`, `typecheck`, `lint`, and server `start`. |
-| `tsconfig.json` | Strict TypeScript config (`strict: true`, path aliases). |
-| `vite.config.ts` | Vite 8 bundler config (preserved intact). |
-| `src/main.tsx` | App bootstrap mounting providers, router, and error boundary. |
-| `src/index.css` | Tailwind v4 import + PaperPilot CSS custom properties (dark default + light theme). |
-| `src/App.tsx` | Thin root shell wiring navigation and feature views (no inline business logic). |
-| `public/assets/aistudio/*` | Original uploaded PRD, Architecture, and UI/UX source specifications. |
-| `docs/*` | Repository audit, implementation plan, and phase notes. |
+| Existing File              | Target Role in Architecture                                                                            |
+| -------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `index.html`               | Web document shell (PaperPilot `<title>`, OpenGraph meta, Inter font setup).                           |
+| `metadata.json`            | App descriptor (PaperPilot name/description + server-side capability).                                 |
+| `.env.example`             | Environment variable template (updated with Supabase placeholders when introduced).                    |
+| `package.json`             | Web app manifest (`paperpilot`); scripts expanded for `test`, `typecheck`, `lint`, and server `start`. |
+| `tsconfig.json`            | Strict TypeScript config (`strict: true`, path aliases).                                               |
+| `vite.config.ts`           | Vite 8 bundler config (preserved intact).                                                              |
+| `src/main.tsx`             | App bootstrap mounting providers, router, and error boundary.                                          |
+| `src/index.css`            | Tailwind v4 import + PaperPilot CSS custom properties (dark default + light theme).                    |
+| `src/App.tsx`              | Thin root shell wiring navigation and feature views (no inline business logic).                        |
+| `public/assets/aistudio/*` | Original uploaded PRD, Architecture, and UI/UX source specifications.                                  |
+| `docs/*`                   | Repository audit, implementation plan, and phase notes.                                                |
 
 ---
 
@@ -65,12 +65,14 @@ This plan adapts the documented PaperPilot architecture (`ARCHITECTURE.md`, `PRD
 
 Every phase must leave the application **runnable, type-checked, tested (once Vitest is added in Phase 02), and built cleanly** before stopping for review.
 
-### Phase 01 — Repository Audit & Build Plan *(Complete)*
+### Phase 01 — Repository Audit & Build Plan _(Complete)_
+
 - **Scope:** Inspect repo, run baseline checks, document gaps/conflicts, clean starter branding (`metadata.json`, `index.html`, `.env.example`, `package.json`), write `docs/REPOSITORY-AUDIT.md` and `docs/IMPLEMENTATION-PLAN.md`.
 - **Dependencies:** None.
 - **Runnable state:** Baseline empty shell builds and type-checks with exit code 0.
 
 ### Phase 02 — Foundations, Design System, Strict TS & App Shell
+
 - **Scope:**
   - Enable strict TypeScript settings in `tsconfig.json`.
   - Install `zod` and `vitest` (test runner).
@@ -83,6 +85,7 @@ Every phase must leave the application **runnable, type-checked, tested (once Vi
 - **Runnable state:** Complete navigable PaperPilot shell with Landing Page, theme toggle, empty states, and passing unit tests.
 
 ### Phase 03 — Authentication, Onboarding & Student Settings
+
 - **Scope:**
   - Authentication flows (Sign up, Login, Password recovery) backed by repository adapter (real Supabase Auth ready when configured; clear local-account adapter for standalone runs — never storing plaintext passwords).
   - 6-step Onboarding wizard (Board → Qualification → Subjects → Syllabus versions → Exam dates → Revision goals) with back navigation and persistence.
@@ -92,6 +95,7 @@ Every phase must leave the application **runnable, type-checked, tested (once Vi
 - **Runnable state:** Users can register/sign in, complete onboarding, adjust settings, and land on an accurate Dashboard.
 
 ### Phase 04 — Paper Library, PDF Viewer & Exam Simulator (Core Attempt Flow)
+
 - **Scope:**
   - Install `pdfjs-dist` for client-side PDF rendering.
   - Paper Library with search, filters (subject, year, session, variant, component, type), bookmarks, collections, authorised external link handling, and **private student-owned PDF import** (stored safely with MIME/size validation; no fabricated official PDFs).
@@ -101,7 +105,8 @@ Every phase must leave the application **runnable, type-checked, tested (once Vi
 - **Dependencies:** Phase 03.
 - **Runnable state:** Full end-to-end flow from selecting/importing a paper → completing a timed attempt → submitting → recording a manual score.
 
-### Phase 05 — Mistake Intelligence Engine, Syllabus & Topic Mastery *(Core Differentiator)*
+### Phase 05 — Mistake Intelligence Engine, Syllabus & Topic Mastery _(Core Differentiator)_
+
 - **Scope:**
   - Implement pure deterministic `src/domain/mistake-engine/`: mistake categorization (8 PRD categories), explicit distinction of `detection_source` (`student_reported`, `deterministic_check`, `ai_suggested`), recurring-weakness clustering (never flagging a single mistake as topic failure), review state workflow (`open` → `reviewed` → `resolved`), and **justified revision recommendations**.
   - Implement `src/domain/revision-engine/` multi-signal Topic Mastery calculation (accuracy, attempts, recurring mistakes, confidence, recency — never a single completion %).
@@ -112,15 +117,17 @@ Every phase must leave the application **runnable, type-checked, tested (once Vi
 - **Runnable state:** Core PaperPilot loop complete (`Find → Attempt → Score → Record Mistakes → Topic Link → Justified Revision Action`).
 
 ### Phase 06 — Optional Server-Side AI Marking Assistant
+
 - **Scope:**
   - Add `server.ts` Express entry point mounting `vite.middlewares` in dev and exposing `POST /api/ai/mark` + `GET /api/ai/status` (using `@google/genai` strictly server-side with `GEMINI_API_KEY`).
   - Update `package.json` scripts (`"dev": "tsx server.ts"`, `"start": "node server.ts"` / built bundle).
   - Implement `src/domain/ai/` adapter contract (`MarkingRequest` / `MarkingResult`), strict Zod output validation, timeout handling, and graceful degradation when API key is missing or reference material is omitted.
-  - AI Marking UI with mandatory disclaimer (*"AI-generated feedback is an estimate, not official Cambridge marking."*), reference-material requirement enforcement, saved feedback history, and "Add missing points to Mistake Intelligence" action.
+  - AI Marking UI with mandatory disclaimer (_"AI-generated feedback is an estimate, not official Cambridge marking."_), reference-material requirement enforcement, saved feedback history, and "Add missing points to Mistake Intelligence" action.
 - **Dependencies:** Phase 05.
 - **Runnable state:** AI Marking works when `GEMINI_API_KEY` is configured and degrades cleanly with manual marking guidance when unconfigured.
 
 ### Phase 07 — Revision Planner, Flashcards (Spaced Repetition), MCQs & Analytics
+
 - **Scope:**
   - Install `recharts`.
   - Smart Revision Planner (calendar view, today's/upcoming sessions, exam-proximity & weakness prioritisation, reschedule missed sessions, completion tracking).
@@ -132,6 +139,7 @@ Every phase must leave the application **runnable, type-checked, tested (once Vi
 - **Runnable state:** Complete study, review, and evidence-based analytics experience.
 
 ### Phase 08 — Private Study Groups, Safety Controls & Offline Readiness
+
 - **Scope:**
   - Private-by-default Study Groups (invite codes, roles, shared goals, scheduled sessions, announcements, shared flashcard decks).
   - Safety controls: membership management, report/block flows, moderation queue status, no public student directory, no open direct messaging.
@@ -141,6 +149,7 @@ Every phase must leave the application **runnable, type-checked, tested (once Vi
 - **Runnable state:** Full production-minded web application verified across tests, lint, type checks, and production build.
 
 ### Phase 09 — Cross-Platform Extraction (Outside Single-App Runtime)
+
 - **Scope:** Extract `src/shared/` and `src/domain/*` into `packages/*` inside a `pnpm` + `Turborepo` monorepo alongside a `React Native + Expo` mobile app and hosted Supabase project deployment.
 - **Dependencies:** Phase 08.
 

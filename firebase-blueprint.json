@@ -1,0 +1,265 @@
+{
+  "entities": {
+    "profiles": {
+      "title": "Student Profile",
+      "description": "Non-sensitive student profile and academic preparation preferences linked to Firebase Auth UID",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "board": {
+          "type": "string",
+          "enum": ["Cambridge International"],
+          "maxLength": 64
+        },
+        "qualification": {
+          "type": "string",
+          "enum": ["IGCSE", "O-Level"],
+          "maxLength": 32
+        },
+        "timezone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "dailyGoalMinutes": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "board",
+        "qualification",
+        "timezone",
+        "dailyGoalMinutes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "user_subjects": {
+      "title": "User Subject",
+      "description": "Subjects selected by student for exam preparation",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "subjectCode": { "type": "string", "minLength": 1, "maxLength": 16 },
+        "subjectName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "examDate": { "type": "string", "maxLength": 32 },
+        "syllabusCode": { "type": "string", "maxLength": 32 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "subjectCode", "subjectName", "createdAt"]
+    },
+    "attempts": {
+      "title": "Exam Attempt",
+      "description": "Student paper practice attempt session",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "paperId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "paperTitle": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "subjectCode": { "type": "string", "minLength": 1, "maxLength": 16 },
+        "durationSeconds": { "type": "number" },
+        "status": { "type": "string", "enum": ["in_progress", "paused", "submitted"] },
+        "totalMarks": { "type": "number" },
+        "score": { "type": "number" },
+        "answers": { "type": "string", "maxLength": 65536 },
+        "startedAt": { "type": "string", "format": "date-time" },
+        "submittedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "paperId", "subjectCode", "status", "startedAt"]
+    },
+    "mistakes": {
+      "title": "Mistake Record",
+      "description": "Mistake Intelligence entry with syllabus topic mapping",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "attemptId": { "type": "string", "maxLength": 128 },
+        "topicId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "topicTitle": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "subjectCode": { "type": "string", "minLength": 1, "maxLength": 16 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "detectionSource": {
+          "type": "string",
+          "enum": ["student_reported", "deterministic_check", "ai_suggested"]
+        },
+        "confidence": { "type": "string", "enum": ["low", "medium", "high"] },
+        "status": { "type": "string", "enum": ["open", "reviewed", "resolved"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "resolvedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "topicId",
+        "topicTitle",
+        "subjectCode",
+        "category",
+        "description",
+        "detectionSource",
+        "confidence",
+        "status",
+        "createdAt"
+      ]
+    },
+    "flashcards": {
+      "title": "Flashcard",
+      "description": "Spaced repetition flashcard generated from learning or mistakes",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "topicId": { "type": "string", "maxLength": 128 },
+        "frontContent": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "backContent": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "sourceMistakeId": { "type": "string", "maxLength": 128 },
+        "intervalDays": { "type": "number" },
+        "easeFactor": { "type": "number" },
+        "repetitionCount": { "type": "number" },
+        "nextReviewAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "frontContent", "backContent", "createdAt"]
+    },
+    "revision_sessions": {
+      "title": "Revision Session",
+      "description": "Scheduled study session for weak topics and papers",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "topicTitle": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "subjectCode": { "type": "string", "minLength": 1, "maxLength": 16 },
+        "durationMinutes": { "type": "number" },
+        "status": { "type": "string", "enum": ["planned", "completed", "rescheduled"] },
+        "scheduledAt": { "type": "string", "format": "date-time" },
+        "completedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "topicTitle",
+        "subjectCode",
+        "durationMinutes",
+        "status",
+        "scheduledAt"
+      ]
+    },
+    "groups": {
+      "title": "Study Group",
+      "description": "Private collaborative student study group",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 400 },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "visibility": { "type": "string", "enum": ["private", "invite_only"] },
+        "inviteCode": { "type": "string", "maxLength": 32 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "createdBy", "visibility", "createdAt"]
+    },
+    "group_members": {
+      "title": "Group Membership",
+      "description": "User participation in a study group",
+      "type": "object",
+      "properties": {
+        "groupId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": { "type": "string", "enum": ["owner", "moderator", "member"] },
+        "joinedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["groupId", "userId", "role", "joinedAt"]
+    }
+  },
+  "firestore": {
+    "/profiles/{userId}": {
+      "schema": { "$ref": "#/entities/profiles" },
+      "description": "Private student profile document keyed by Firebase Auth UID"
+    },
+    "/user_subjects/{subjectId}": {
+      "schema": { "$ref": "#/entities/user_subjects" },
+      "description": "Student subject configurations"
+    },
+    "/attempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/attempts" },
+      "description": "Exam simulator attempt records"
+    },
+    "/mistakes/{mistakeId}": {
+      "schema": { "$ref": "#/entities/mistakes" },
+      "description": "Mistake Intelligence items"
+    },
+    "/flashcards/{flashcardId}": {
+      "schema": { "$ref": "#/entities/flashcards" },
+      "description": "Spaced repetition flashcards"
+    },
+    "/revision_sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/revision_sessions" },
+      "description": "Planned and completed revision sessions"
+    },
+    "/groups/{groupId}": {
+      "schema": { "$ref": "#/entities/groups" },
+      "description": "Collaborative study groups"
+    },
+    "/group_members/{memberId}": {
+      "schema": { "$ref": "#/entities/group_members" },
+      "description": "Group membership records"
+    }
+  }
+}

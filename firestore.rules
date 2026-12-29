@@ -1,0 +1,469 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidProfile(data) {
+      return data.keys().hasAll([
+          'userId',
+          'displayName',
+          'board',
+          'qualification',
+          'timezone',
+          'dailyGoalMinutes',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'displayName',
+          'board',
+          'qualification',
+          'timezone',
+          'dailyGoalMinutes',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 80
+        && data.board is string
+        && data.board in ['Cambridge International']
+        && data.board.size() <= 64
+        && data.qualification is string
+        && data.qualification in ['IGCSE', 'O-Level']
+        && data.qualification.size() <= 32
+        && data.timezone is string
+        && data.timezone.size() >= 1
+        && data.timezone.size() <= 64
+        && data.dailyGoalMinutes is number
+        && data.dailyGoalMinutes >= 10
+        && data.dailyGoalMinutes <= 600
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserSubject(data) {
+      return data.keys().hasAll(['userId', 'subjectCode', 'subjectName', 'createdAt'])
+        && data.keys().hasOnly([
+          'userId',
+          'subjectCode',
+          'subjectName',
+          'examDate',
+          'syllabusCode',
+          'createdAt'
+        ])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && data.subjectCode is string
+        && data.subjectCode.size() >= 1
+        && data.subjectCode.size() <= 16
+        && data.subjectName is string
+        && data.subjectName.size() >= 1
+        && data.subjectName.size() <= 100
+        && (!('examDate' in data) || (data.examDate is string && data.examDate.size() <= 32))
+        && (!('syllabusCode' in data) || (data.syllabusCode is string && data.syllabusCode.size() <= 32))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAttempt(data) {
+      return data.keys().hasAll(['userId', 'paperId', 'subjectCode', 'status', 'startedAt'])
+        && data.keys().hasOnly([
+          'userId',
+          'paperId',
+          'paperTitle',
+          'subjectCode',
+          'durationSeconds',
+          'status',
+          'totalMarks',
+          'score',
+          'answers',
+          'startedAt',
+          'submittedAt'
+        ])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && isValidId(data.paperId)
+        && data.subjectCode is string
+        && data.subjectCode.size() >= 1
+        && data.subjectCode.size() <= 16
+        && data.status is string
+        && data.status in ['in_progress', 'paused', 'submitted']
+        && data.startedAt is timestamp
+        && (!('paperTitle' in data) || (data.paperTitle is string && data.paperTitle.size() <= 200))
+        && (!('durationSeconds' in data) || (data.durationSeconds is number && data.durationSeconds >= 0))
+        && (!('totalMarks' in data) || (data.totalMarks is number && data.totalMarks >= 1 && data.totalMarks <= 500))
+        && (!('score' in data) || (data.score is number && data.score >= 0 && data.score <= 500))
+        && (!('answers' in data) || (data.answers is string && data.answers.size() <= 65536))
+        && (!('submittedAt' in data) || data.submittedAt is timestamp);
+    }
+
+    function isValidMistake(data) {
+      return data.keys().hasAll([
+          'userId',
+          'topicId',
+          'topicTitle',
+          'subjectCode',
+          'category',
+          'description',
+          'detectionSource',
+          'confidence',
+          'status',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'attemptId',
+          'topicId',
+          'topicTitle',
+          'subjectCode',
+          'category',
+          'description',
+          'detectionSource',
+          'confidence',
+          'status',
+          'createdAt',
+          'resolvedAt'
+        ])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && isValidId(data.topicId)
+        && data.topicTitle is string
+        && data.topicTitle.size() >= 1
+        && data.topicTitle.size() <= 200
+        && data.subjectCode is string
+        && data.subjectCode.size() >= 1
+        && data.subjectCode.size() <= 16
+        && data.category is string
+        && data.category.size() >= 1
+        && data.category.size() <= 64
+        && data.description is string
+        && data.description.size() >= 1
+        && data.description.size() <= 2000
+        && data.detectionSource is string
+        && data.detectionSource in ['student_reported', 'deterministic_check', 'ai_suggested']
+        && data.confidence is string
+        && data.confidence in ['low', 'medium', 'high']
+        && data.status is string
+        && data.status in ['open', 'reviewed', 'resolved']
+        && data.createdAt is timestamp
+        && (!('attemptId' in data) || isValidId(data.attemptId))
+        && (!('resolvedAt' in data) || data.resolvedAt is timestamp);
+    }
+
+    function isValidFlashcard(data) {
+      return data.keys().hasAll(['userId', 'frontContent', 'backContent', 'createdAt'])
+        && data.keys().hasOnly([
+          'userId',
+          'topicId',
+          'frontContent',
+          'backContent',
+          'sourceMistakeId',
+          'intervalDays',
+          'easeFactor',
+          'repetitionCount',
+          'nextReviewAt',
+          'createdAt'
+        ])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && data.frontContent is string
+        && data.frontContent.size() >= 1
+        && data.frontContent.size() <= 2000
+        && data.backContent is string
+        && data.backContent.size() >= 1
+        && data.backContent.size() <= 2000
+        && data.createdAt is timestamp
+        && (!('topicId' in data) || isValidId(data.topicId))
+        && (!('sourceMistakeId' in data) || isValidId(data.sourceMistakeId))
+        && (!('intervalDays' in data) || (data.intervalDays is number && data.intervalDays >= 0))
+        && (!('easeFactor' in data) || (data.easeFactor is number && data.easeFactor >= 1.3))
+        && (!('repetitionCount' in data) || (data.repetitionCount is number && data.repetitionCount >= 0))
+        && (!('nextReviewAt' in data) || data.nextReviewAt is timestamp);
+    }
+
+    function isValidRevisionSession(data) {
+      return data.keys().hasAll([
+          'userId',
+          'topicTitle',
+          'subjectCode',
+          'durationMinutes',
+          'status',
+          'scheduledAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'topicTitle',
+          'subjectCode',
+          'durationMinutes',
+          'status',
+          'scheduledAt',
+          'completedAt'
+        ])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && data.topicTitle is string
+        && data.topicTitle.size() >= 1
+        && data.topicTitle.size() <= 200
+        && data.subjectCode is string
+        && data.subjectCode.size() >= 1
+        && data.subjectCode.size() <= 16
+        && data.durationMinutes is number
+        && data.durationMinutes >= 5
+        && data.durationMinutes <= 480
+        && data.status is string
+        && data.status in ['planned', 'completed', 'rescheduled']
+        && data.scheduledAt is timestamp
+        && (!('completedAt' in data) || data.completedAt is timestamp);
+    }
+
+    function isValidGroup(data) {
+      return data.keys().hasAll(['name', 'createdBy', 'visibility', 'createdAt'])
+        && data.keys().hasOnly([
+          'name',
+          'description',
+          'createdBy',
+          'visibility',
+          'inviteCode',
+          'createdAt'
+        ])
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 80
+        && isValidId(data.createdBy)
+        && data.createdBy == request.auth.uid
+        && data.visibility is string
+        && data.visibility in ['private', 'invite_only']
+        && data.createdAt is timestamp
+        && (!('description' in data) || (data.description is string && data.description.size() <= 400))
+        && (!('inviteCode' in data) || (data.inviteCode is string && data.inviteCode.size() <= 32));
+    }
+
+    function isValidGroupMember(data) {
+      return data.keys().hasAll(['groupId', 'userId', 'role', 'joinedAt'])
+        && data.keys().hasOnly(['groupId', 'userId', 'role', 'joinedAt'])
+        && isValidId(data.groupId)
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && data.role is string
+        && data.role in ['owner', 'moderator', 'member']
+        && data.joinedAt is timestamp;
+    }
+
+    // Connection check document (read-only health probe)
+    match /test/{docId} {
+      allow get: if isValidId(docId) && docId == 'connection';
+    }
+
+    // Student Profiles: strictly owner-isolated; never listable across users
+    match /profiles/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidProfile(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'board',
+          'qualification',
+          'timezone',
+          'dailyGoalMinutes',
+          'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(userId);
+    }
+
+    // User Subjects
+    match /user_subjects/{subjectId} {
+      allow get: if isSignedIn() && isValidId(subjectId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn()
+        && isValidId(subjectId)
+        && isValidUserSubject(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if isSignedIn()
+        && isValidId(subjectId)
+        && existing().userId == request.auth.uid
+        && isValidUserSubject(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'subjectCode',
+          'subjectName',
+          'examDate',
+          'syllabusCode'
+        ]);
+      allow delete: if isSignedIn() && isValidId(subjectId) && existing().userId == request.auth.uid;
+    }
+
+    // Exam Simulator Attempts
+    match /attempts/{attemptId} {
+      allow get: if isSignedIn() && isValidId(attemptId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn()
+        && isValidId(attemptId)
+        && isValidAttempt(incoming())
+        && incoming().startedAt == request.time;
+      allow update: if isSignedIn()
+        && isValidId(attemptId)
+        && existing().userId == request.auth.uid
+        && existing().status != 'submitted'
+        && isValidAttempt(incoming())
+        && incoming().userId == existing().userId
+        && incoming().startedAt == existing().startedAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'durationSeconds',
+          'status',
+          'totalMarks',
+          'score',
+          'answers',
+          'submittedAt'
+        ]);
+      allow delete: if isSignedIn() && isValidId(attemptId) && existing().userId == request.auth.uid;
+    }
+
+    // Mistake Intelligence
+    match /mistakes/{mistakeId} {
+      allow get: if isSignedIn() && isValidId(mistakeId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn()
+        && isValidId(mistakeId)
+        && isValidMistake(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if isSignedIn()
+        && isValidId(mistakeId)
+        && existing().userId == request.auth.uid
+        && isValidMistake(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'topicId',
+          'topicTitle',
+          'category',
+          'description',
+          'status',
+          'resolvedAt'
+        ]);
+      allow delete: if isSignedIn() && isValidId(mistakeId) && existing().userId == request.auth.uid;
+    }
+
+    // Flashcards
+    match /flashcards/{flashcardId} {
+      allow get: if isSignedIn() && isValidId(flashcardId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn()
+        && isValidId(flashcardId)
+        && isValidFlashcard(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if isSignedIn()
+        && isValidId(flashcardId)
+        && existing().userId == request.auth.uid
+        && isValidFlashcard(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'frontContent',
+          'backContent',
+          'intervalDays',
+          'easeFactor',
+          'repetitionCount',
+          'nextReviewAt'
+        ]);
+      allow delete: if isSignedIn() && isValidId(flashcardId) && existing().userId == request.auth.uid;
+    }
+
+    // Revision Sessions
+    match /revision_sessions/{sessionId} {
+      allow get: if isSignedIn() && isValidId(sessionId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn()
+        && isValidId(sessionId)
+        && isValidRevisionSession(incoming());
+      allow update: if isSignedIn()
+        && isValidId(sessionId)
+        && existing().userId == request.auth.uid
+        && isValidRevisionSession(incoming())
+        && incoming().userId == existing().userId
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status',
+          'durationMinutes',
+          'scheduledAt',
+          'completedAt'
+        ]);
+      allow delete: if isSignedIn() && isValidId(sessionId) && existing().userId == request.auth.uid;
+    }
+
+    // Study Groups (private by default, creator/member scoped)
+    match /groups/{groupId} {
+      allow get: if isSignedIn()
+        && isValidId(groupId)
+        && (
+          existing().createdBy == request.auth.uid ||
+          exists(/databases/$(database)/documents/group_members/$(groupId + '_' + request.auth.uid))
+        );
+      allow list: if isSignedIn() && resource.data.createdBy == request.auth.uid;
+      allow create: if isSignedIn()
+        && isValidId(groupId)
+        && isValidGroup(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if isSignedIn()
+        && isValidId(groupId)
+        && existing().createdBy == request.auth.uid
+        && isValidGroup(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name',
+          'description',
+          'visibility',
+          'inviteCode'
+        ]);
+      allow delete: if isSignedIn() && isValidId(groupId) && existing().createdBy == request.auth.uid;
+    }
+
+    // Group Memberships
+    match /group_members/{memberId} {
+      allow get: if isSignedIn() && isValidId(memberId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn()
+        && isValidId(memberId)
+        && isValidGroupMember(incoming())
+        && incoming().joinedAt == request.time;
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(memberId) && existing().userId == request.auth.uid;
+    }
+  }
+}
