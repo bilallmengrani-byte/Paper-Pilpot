@@ -3,6 +3,7 @@ export type NavSectionId = 'overview' | 'study' | 'improve' | 'community' | 'bot
 export type NavIconName =
   | 'layout-dashboard'
   | 'file-text'
+  | 'library'
   | 'timer'
   | 'book-open'
   | 'layers'
@@ -23,7 +24,7 @@ export interface AppRouteDefinition {
   icon: NavIconName;
   description: string;
   plannedPhase: string;
-  status: 'shell' | 'planned';
+  status: 'active' | 'shell' | 'planned';
 }
 
 export const APP_ROUTES: AppRouteDefinition[] = [
@@ -35,9 +36,9 @@ export const APP_ROUTES: AppRouteDefinition[] = [
     sectionLabel: 'Overview',
     icon: 'layout-dashboard',
     description:
-      'Your preparation overview, active subjects, examination countdown, and topics requiring attention.',
-    plannedPhase: 'Phase 04',
-    status: 'planned',
+      'Your preparation overview, configured subjects, examination countdown, and daily revision goal.',
+    plannedPhase: 'Phase 05',
+    status: 'active',
   },
   {
     path: '/papers',
@@ -47,9 +48,21 @@ export const APP_ROUTES: AppRouteDefinition[] = [
     sectionLabel: 'Study',
     icon: 'file-text',
     description:
-      'Browse authorised examination metadata, filter by year, session, variant, and import private student PDFs.',
-    plannedPhase: 'Phase 05',
-    status: 'planned',
+      'Browse authorised external links, filter by year, session, variant, and component, bookmark papers, and organise private student PDFs.',
+    plannedPhase: 'Phase 06',
+    status: 'active',
+  },
+  {
+    path: '/repository',
+    label: 'Cambridge Repository',
+    shortLabel: 'Catalogue',
+    section: 'study',
+    sectionLabel: 'Study',
+    icon: 'library',
+    description:
+      'Centralised Cambridge IGCSE, O Level, AS Level, and A Level subject catalogue, examination sittings, components, and verified supporting resources.',
+    plannedPhase: 'Phase 08A',
+    status: 'active',
   },
   {
     path: '/exam-simulator',
@@ -58,9 +71,9 @@ export const APP_ROUTES: AppRouteDefinition[] = [
     sectionLabel: 'Study',
     icon: 'timer',
     description:
-      'Distraction-free timed examination workspace with question navigation, review flags, and autosave.',
-    plannedPhase: 'Phase 05',
-    status: 'planned',
+      'Distraction-free timed examination workspace with split document viewer, question reference notes, review flags, resilient autosave, and manual self-scoring.',
+    plannedPhase: 'Phase 08B',
+    status: 'active',
   },
   {
     path: '/syllabus',
@@ -148,9 +161,9 @@ export const APP_ROUTES: AppRouteDefinition[] = [
     sectionLabel: 'Account',
     icon: 'settings',
     description:
-      'Appearance preferences, design system controls, and upcoming account configuration options.',
-    plannedPhase: 'Phase 03 & 04',
-    status: 'shell',
+      'Academic setup, subjects, syllabus versions, topic hierarchies, appearance, and account settings.',
+    plannedPhase: 'Phase 05',
+    status: 'active',
   },
   {
     path: '/profile',

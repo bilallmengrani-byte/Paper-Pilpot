@@ -6,7 +6,7 @@ export type AlertVariant = 'info' | 'success' | 'warning' | 'danger';
 export interface AlertProps {
   variant?: AlertVariant;
   title: string;
-  description?: string;
+  description?: ReactNode;
   action?: ReactNode;
   className?: string;
 }

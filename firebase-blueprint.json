@@ -23,7 +23,7 @@
         },
         "qualification": {
           "type": "string",
-          "enum": ["IGCSE", "O-Level"],
+          "enum": ["IGCSE", "O-Level", "AS-Level", "A-Level"],
           "maxLength": 32
         },
         "timezone": {
@@ -32,6 +32,12 @@
           "maxLength": 64
         },
         "dailyGoalMinutes": {
+          "type": "number"
+        },
+        "onboardingCompleted": {
+          "type": "boolean"
+        },
+        "onboardingStep": {
           "type": "number"
         },
         "createdAt": {
@@ -54,9 +60,9 @@
         "updatedAt"
       ]
     },
-    "user_subjects": {
-      "title": "User Subject",
-      "description": "Subjects selected by student for exam preparation",
+    "subjects": {
+      "title": "Academic Subject",
+      "description": "Board- and qualification-scoped subject configured by the student or imported from authorised metadata",
       "type": "object",
       "properties": {
         "userId": {
@@ -65,17 +71,390 @@
           "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
         },
-        "subjectCode": { "type": "string", "minLength": 1, "maxLength": 16 },
+        "board": {
+          "type": "string",
+          "enum": ["Cambridge International"],
+          "maxLength": 64
+        },
+        "qualification": {
+          "type": "string",
+          "enum": ["IGCSE", "O-Level", "AS-Level", "A-Level"],
+          "maxLength": 32
+        },
+        "subjectCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
         "subjectName": { "type": "string", "minLength": 1, "maxLength": 100 },
-        "examDate": { "type": "string", "maxLength": 32 },
+        "sourceType": {
+          "type": "string",
+          "enum": ["authorised_manual", "student_custom", "development_example"],
+          "maxLength": 32
+        },
+        "isSampleData": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "board",
+        "qualification",
+        "subjectCode",
+        "subjectName",
+        "sourceType",
+        "isSampleData",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "syllabuses": {
+      "title": "Syllabus Version",
+      "description": "Syllabus version linked to a subject and board/qualification",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "subjectId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "board": {
+          "type": "string",
+          "enum": ["Cambridge International"],
+          "maxLength": 64
+        },
+        "qualification": {
+          "type": "string",
+          "enum": ["IGCSE", "O-Level", "AS-Level", "A-Level"],
+          "maxLength": 32
+        },
+        "syllabusCode": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "syllabusVersion": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "effectiveFrom": { "type": "string", "maxLength": 32 },
+        "effectiveTo": { "type": "string", "maxLength": 32 },
+        "sourceType": {
+          "type": "string",
+          "enum": ["authorised_manual", "student_custom", "development_example"],
+          "maxLength": 32
+        },
+        "isSampleData": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "subjectId",
+        "board",
+        "qualification",
+        "syllabusCode",
+        "syllabusVersion",
+        "sourceType",
+        "isSampleData",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "topics": {
+      "title": "Syllabus Topic",
+      "description": "Hierarchical parent/child topic belonging to a syllabus and subject",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "subjectId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "syllabusId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "parentTopicId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 500 },
+        "displayOrder": { "type": "number" },
+        "depth": { "type": "number" },
+        "isSampleData": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "subjectId",
+        "syllabusId",
+        "title",
+        "displayOrder",
+        "depth",
+        "isSampleData",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "user_subjects": {
+      "title": "User Subject",
+      "description": "Subjects, syllabus versions, and examination dates configured by the student",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "board": {
+          "type": "string",
+          "enum": ["Cambridge International"],
+          "maxLength": 64
+        },
+        "qualification": {
+          "type": "string",
+          "enum": ["IGCSE", "O-Level", "AS-Level", "A-Level"],
+          "maxLength": 32
+        },
+        "subjectId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "subjectCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "subjectName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "syllabusId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
         "syllabusCode": { "type": "string", "maxLength": 32 },
+        "syllabusVersion": { "type": "string", "maxLength": 64 },
+        "examDate": { "type": "string", "maxLength": 32 },
+        "examSession": { "type": "string", "enum": ["Feb/Mar", "May/Jun", "Oct/Nov"] },
+        "isSampleData": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "board",
+        "qualification",
+        "subjectId",
+        "subjectCode",
+        "subjectName",
+        "isSampleData",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "resources": {
+      "title": "Past Paper or Study Resource",
+      "description": "Organised resource metadata, authorised external link, or private student-owned PDF reference",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "subjectId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "subjectCode": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "subjectName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "syllabusId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "syllabusCode": { "type": "string", "maxLength": 32 },
+        "resourceType": {
+          "type": "string",
+          "enum": [
+            "question_paper",
+            "mark_scheme",
+            "examiner_report",
+            "syllabus",
+            "personal_note",
+            "formula_sheet"
+          ],
+          "maxLength": 32
+        },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "paperCode": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_./\\-]+$"
+        },
+        "description": { "type": "string", "maxLength": 500 },
+        "year": { "type": "number" },
+        "session": { "type": "string", "enum": ["Feb/Mar", "May/Jun", "Oct/Nov"], "maxLength": 16 },
+        "variant": { "type": "string", "maxLength": 16 },
+        "component": { "type": "string", "maxLength": 32 },
+        "storageKind": {
+          "type": "string",
+          "enum": ["external_link", "student_file", "metadata_only"],
+          "maxLength": 24
+        },
+        "externalUrl": { "type": "string", "maxLength": 2000 },
+        "fileName": { "type": "string", "maxLength": 180 },
+        "mimeType": { "type": "string", "maxLength": 80 },
+        "fileSizeBytes": { "type": "number" },
+        "sourceType": {
+          "type": "string",
+          "enum": ["authorised_external", "user_upload", "original_sample"],
+          "maxLength": 32
+        },
+        "authorisationStatus": {
+          "type": "string",
+          "enum": ["authorised", "student_owned", "unverified", "unavailable"],
+          "maxLength": 32
+        },
+        "availabilityStatus": {
+          "type": "string",
+          "enum": ["available", "unavailable", "local_device_only"],
+          "maxLength": 32
+        },
+        "isSampleData": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "subjectId",
+        "subjectCode",
+        "subjectName",
+        "resourceType",
+        "title",
+        "storageKind",
+        "sourceType",
+        "authorisationStatus",
+        "availabilityStatus",
+        "isSampleData",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "resource_bookmarks": {
+      "title": "Resource Bookmark",
+      "description": "Student bookmark linking to a resource in their library",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "resourceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
         "createdAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["userId", "subjectCode", "subjectName", "createdAt"]
+      "required": ["userId", "resourceId", "createdAt"]
+    },
+    "resource_collections": {
+      "title": "Personal Resource Collection",
+      "description": "Private student-created collection for organising study resources",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "createdAt", "updatedAt"]
+    },
+    "resource_collection_items": {
+      "title": "Resource Collection Item",
+      "description": "Associates a student resource with a personal collection",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "collectionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "resourceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "collectionId", "resourceId", "createdAt"]
+    },
+    "resource_activity": {
+      "title": "Recent Resource Access",
+      "description": "Tracks recently accessed resources for quick student resume",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "resourceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "lastAccessedAt": { "type": "string", "format": "date-time" },
+        "accessCount": { "type": "number" }
+      },
+      "required": ["userId", "resourceId", "lastAccessedAt", "accessCount"]
     },
     "attempts": {
       "title": "Exam Attempt",
-      "description": "Student paper practice attempt session",
+      "description": "Student paper practice attempt session with finite-state lifecycle",
       "type": "object",
       "properties": {
         "userId": {
@@ -84,18 +463,151 @@
           "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
         },
-        "paperId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "paperId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
         "paperTitle": { "type": "string", "minLength": 1, "maxLength": 200 },
-        "subjectCode": { "type": "string", "minLength": 1, "maxLength": 16 },
-        "durationSeconds": { "type": "number" },
-        "status": { "type": "string", "enum": ["in_progress", "paused", "submitted"] },
+        "resourceSource": {
+          "type": "string",
+          "enum": ["personal_library", "cambridge_repository"],
+          "maxLength": 32
+        },
+        "storageKind": {
+          "type": "string",
+          "enum": ["external_link", "student_file", "metadata_only"],
+          "maxLength": 24
+        },
+        "subjectCode": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "subjectName": { "type": "string", "maxLength": 120 },
+        "qualification": {
+          "type": "string",
+          "enum": ["IGCSE", "O-Level", "AS-Level", "A-Level"],
+          "maxLength": 32
+        },
+        "paperCode": { "type": "string", "maxLength": 32 },
+        "instructionsNote": { "type": "string", "maxLength": 500 },
+        "targetDurationSeconds": { "type": "number" },
+        "elapsedSeconds": { "type": "number" },
+        "status": {
+          "type": "string",
+          "enum": ["in_progress", "paused", "submitted", "abandoned"],
+          "maxLength": 24
+        },
+        "questionCount": { "type": "number" },
+        "answeredCount": { "type": "number" },
+        "flaggedCount": { "type": "number" },
         "totalMarks": { "type": "number" },
         "score": { "type": "number" },
-        "answers": { "type": "string", "maxLength": 65536 },
+        "scoreIsStudentEntered": { "type": "boolean" },
         "startedAt": { "type": "string", "format": "date-time" },
-        "submittedAt": { "type": "string", "format": "date-time" }
+        "lastActiveAt": { "type": "string", "format": "date-time" },
+        "pausedAt": { "type": "string", "format": "date-time" },
+        "submittedAt": { "type": "string", "format": "date-time" },
+        "abandonedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["userId", "paperId", "subjectCode", "status", "startedAt"]
+      "required": [
+        "userId",
+        "paperId",
+        "resourceSource",
+        "storageKind",
+        "subjectCode",
+        "elapsedSeconds",
+        "status",
+        "questionCount",
+        "answeredCount",
+        "flaggedCount",
+        "startedAt",
+        "lastActiveAt",
+        "updatedAt"
+      ]
+    },
+    "answers": {
+      "title": "Exam Attempt Answer",
+      "description": "Student-typed response notes and review flags linked to an active exam attempt",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "attemptId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "questionReference": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "displayOrder": { "type": "number" },
+        "answerType": {
+          "type": "string",
+          "enum": ["text_note", "structured_response"],
+          "maxLength": 24
+        },
+        "content": { "type": "string", "maxLength": 20000 },
+        "flaggedForReview": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "attemptId",
+        "questionReference",
+        "displayOrder",
+        "answerType",
+        "content",
+        "flaggedForReview",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "scores": {
+      "title": "Student-Entered Attempt Score",
+      "description": "Manually entered exam score explicitly marked as student-entered (not official Cambridge marking)",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "attemptId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "awardedMarks": { "type": "number" },
+        "totalMarks": { "type": "number" },
+        "percentage": { "type": "number" },
+        "markingMethod": {
+          "type": "string",
+          "enum": ["manual_student"],
+          "maxLength": 24
+        },
+        "isStudentEntered": { "type": "boolean" },
+        "gradeNote": { "type": "string", "maxLength": 32 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "recordedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "attemptId",
+        "awardedMarks",
+        "totalMarks",
+        "percentage",
+        "markingMethod",
+        "isStudentEntered",
+        "recordedAt",
+        "updatedAt"
+      ]
     },
     "mistakes": {
       "title": "Mistake Record",
@@ -226,6 +738,481 @@
         "joinedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["groupId", "userId", "role", "joinedAt"]
+    },
+    "admins": {
+      "title": "Repository Administrator",
+      "description": "Authorised administrator UID allowed to curate central Cambridge catalogue records",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "label": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "grantedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "label", "grantedBy", "createdAt"]
+    },
+    "catalogue_qualifications": {
+      "title": "Cambridge Qualification",
+      "description": "Central Cambridge qualification definition (IGCSE, O-Level, AS-Level, A-Level)",
+      "type": "object",
+      "properties": {
+        "board": {
+          "type": "string",
+          "enum": ["Cambridge International"],
+          "maxLength": 64
+        },
+        "qualification": {
+          "type": "string",
+          "enum": ["IGCSE", "O-Level", "AS-Level", "A-Level"],
+          "maxLength": 32
+        },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 320 },
+        "displayOrder": { "type": "number" },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "board",
+        "qualification",
+        "name",
+        "description",
+        "displayOrder",
+        "isActive",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "catalogue_subjects": {
+      "title": "Catalogue Subject",
+      "description": "Central Cambridge subject with genuine syllabus code",
+      "type": "object",
+      "properties": {
+        "qualificationId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "board": {
+          "type": "string",
+          "enum": ["Cambridge International"],
+          "maxLength": 64
+        },
+        "qualification": {
+          "type": "string",
+          "enum": ["IGCSE", "O-Level", "AS-Level", "A-Level"],
+          "maxLength": 32
+        },
+        "subjectCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24,
+          "pattern": "^[a-zA-Z0-9_./\\-]+$"
+        },
+        "subjectName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "subjectGroup": {
+          "type": "string",
+          "enum": [
+            "Mathematics",
+            "Sciences",
+            "Computing & Technology",
+            "Business & Economics",
+            "Languages",
+            "Humanities & Social Sciences",
+            "Other"
+          ],
+          "maxLength": 48
+        },
+        "officialInfoUrl": { "type": "string", "maxLength": 2000 },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "qualificationId",
+        "board",
+        "qualification",
+        "subjectCode",
+        "subjectName",
+        "subjectGroup",
+        "isActive",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "catalogue_syllabuses": {
+      "title": "Catalogue Syllabus Version",
+      "description": "Central Cambridge syllabus cycle linked to a catalogue subject",
+      "type": "object",
+      "properties": {
+        "qualificationId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "subjectId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "board": {
+          "type": "string",
+          "enum": ["Cambridge International"],
+          "maxLength": 64
+        },
+        "qualification": {
+          "type": "string",
+          "enum": ["IGCSE", "O-Level", "AS-Level", "A-Level"],
+          "maxLength": 32
+        },
+        "subjectCode": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "syllabusCode": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "syllabusVersion": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "effectiveFromYear": { "type": "number" },
+        "effectiveToYear": { "type": "number" },
+        "officialSyllabusUrl": { "type": "string", "maxLength": 2000 },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "qualificationId",
+        "subjectId",
+        "board",
+        "qualification",
+        "subjectCode",
+        "syllabusCode",
+        "syllabusVersion",
+        "effectiveFromYear",
+        "effectiveToYear",
+        "isActive",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "exam_sessions": {
+      "title": "Examination Session",
+      "description": "Cambridge examination series sitting (Feb/Mar, May/Jun, Oct/Nov) per year and qualification",
+      "type": "object",
+      "properties": {
+        "board": {
+          "type": "string",
+          "enum": ["Cambridge International"],
+          "maxLength": 64
+        },
+        "qualificationId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "qualification": {
+          "type": "string",
+          "enum": ["IGCSE", "O-Level", "AS-Level", "A-Level"],
+          "maxLength": 32
+        },
+        "year": { "type": "number" },
+        "session": { "type": "string", "enum": ["Feb/Mar", "May/Jun", "Oct/Nov"], "maxLength": 16 },
+        "sessionCode": { "type": "string", "minLength": 1, "maxLength": 16 },
+        "label": { "type": "string", "minLength": 1, "maxLength": 48 },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "board",
+        "qualificationId",
+        "qualification",
+        "year",
+        "session",
+        "sessionCode",
+        "label",
+        "isActive",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "paper_components": {
+      "title": "Paper Component",
+      "description": "Structured Cambridge paper component and variant definition for a subject",
+      "type": "object",
+      "properties": {
+        "qualificationId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "subjectId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "syllabusId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "subjectCode": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "paperNumber": { "type": "string", "minLength": 1, "maxLength": 16 },
+        "variant": { "type": "string", "minLength": 1, "maxLength": 16 },
+        "componentCode": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "assessmentType": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "durationMinutes": { "type": "number" },
+        "totalMarks": { "type": "number" },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "qualificationId",
+        "subjectId",
+        "subjectCode",
+        "paperNumber",
+        "variant",
+        "componentCode",
+        "title",
+        "assessmentType",
+        "isActive",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "resource_sources": {
+      "title": "Authorised Resource Source",
+      "description": "Registered provider and adapter policy metadata for Cambridge discovery",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "providerType": {
+          "type": "string",
+          "enum": [
+            "official_cambridge",
+            "authorised_partner",
+            "open_educational",
+            "curated_reference"
+          ],
+          "maxLength": 32
+        },
+        "adapterKey": {
+          "type": "string",
+          "enum": ["cambridge_official", "authorised_manifest", "manual_curated"],
+          "maxLength": 32
+        },
+        "baseUrl": { "type": "string", "minLength": 8, "maxLength": 2000 },
+        "attributionText": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "termsSummary": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "supportsInlineEmbed": { "type": "boolean" },
+        "hasPublicApi": { "type": "boolean" },
+        "redistributionPermitted": { "type": "boolean" },
+        "availabilityStatus": {
+          "type": "string",
+          "enum": ["operational", "degraded", "unavailable"],
+          "maxLength": 24
+        },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "name",
+        "providerType",
+        "adapterKey",
+        "baseUrl",
+        "attributionText",
+        "termsSummary",
+        "supportsInlineEmbed",
+        "hasPublicApi",
+        "redistributionPermitted",
+        "availabilityStatus",
+        "isActive",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "repository_resources": {
+      "title": "Central Repository Resource",
+      "description": "Verified examination resource metadata registered in the central Cambridge repository",
+      "type": "object",
+      "properties": {
+        "board": {
+          "type": "string",
+          "enum": ["Cambridge International"],
+          "maxLength": 64
+        },
+        "qualificationId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "qualification": {
+          "type": "string",
+          "enum": ["IGCSE", "O-Level", "AS-Level", "A-Level"],
+          "maxLength": 32
+        },
+        "subjectId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "subjectCode": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "subjectName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "syllabusId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "syllabusCode": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "examYear": { "type": "number" },
+        "examSession": {
+          "type": "string",
+          "enum": ["Feb/Mar", "May/Jun", "Oct/Nov"],
+          "maxLength": 16
+        },
+        "componentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "paperNumber": { "type": "string", "minLength": 1, "maxLength": 16 },
+        "paperVariant": { "type": "string", "minLength": 1, "maxLength": 16 },
+        "componentCode": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "resourceType": {
+          "type": "string",
+          "enum": [
+            "question_paper",
+            "mark_scheme",
+            "examiner_report",
+            "grade_threshold",
+            "syllabus_guide"
+          ],
+          "maxLength": 32
+        },
+        "documentTitle": { "type": "string", "minLength": 1, "maxLength": 220 },
+        "sourceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sourceName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "providerType": {
+          "type": "string",
+          "enum": [
+            "official_cambridge",
+            "authorised_partner",
+            "open_educational",
+            "curated_reference"
+          ],
+          "maxLength": 32
+        },
+        "sourceUrl": { "type": "string", "maxLength": 2000 },
+        "allowEmbed": { "type": "boolean" },
+        "accessPermission": {
+          "type": "string",
+          "enum": [
+            "public_authenticated",
+            "authorised_embed",
+            "external_redirect",
+            "restricted_private"
+          ],
+          "maxLength": 32
+        },
+        "isPublicCatalog": { "type": "boolean" },
+        "availabilityStatus": {
+          "type": "string",
+          "enum": ["available", "external_only", "metadata_only", "unavailable"],
+          "maxLength": 24
+        },
+        "fileFormat": {
+          "type": "string",
+          "enum": ["pdf", "html", "external_page"],
+          "maxLength": 24
+        },
+        "dedupeKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_./\\-]+$"
+        },
+        "pairedPaperGroupKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_./\\-]+$"
+        },
+        "searchTokens": {
+          "type": "array",
+          "items": { "type": "string", "maxLength": 64 }
+        },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "board",
+        "qualificationId",
+        "qualification",
+        "subjectId",
+        "subjectCode",
+        "subjectName",
+        "syllabusCode",
+        "sessionId",
+        "examYear",
+        "examSession",
+        "paperNumber",
+        "paperVariant",
+        "componentCode",
+        "resourceType",
+        "documentTitle",
+        "sourceId",
+        "sourceName",
+        "providerType",
+        "allowEmbed",
+        "accessPermission",
+        "isPublicCatalog",
+        "availabilityStatus",
+        "fileFormat",
+        "dedupeKey",
+        "pairedPaperGroupKey",
+        "searchTokens",
+        "createdByUid",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -233,13 +1220,85 @@
       "schema": { "$ref": "#/entities/profiles" },
       "description": "Private student profile document keyed by Firebase Auth UID"
     },
+    "/subjects/{subjectId}": {
+      "schema": { "$ref": "#/entities/subjects" },
+      "description": "Student-owned or imported academic subjects scoped by board and qualification"
+    },
+    "/syllabuses/{syllabusId}": {
+      "schema": { "$ref": "#/entities/syllabuses" },
+      "description": "Syllabus versions linked to a configured subject"
+    },
+    "/topics/{topicId}": {
+      "schema": { "$ref": "#/entities/topics" },
+      "description": "Parent/child topic hierarchy nodes scoped to a syllabus"
+    },
     "/user_subjects/{subjectId}": {
       "schema": { "$ref": "#/entities/user_subjects" },
-      "description": "Student subject configurations"
+      "description": "Student subject enrollments, syllabus choices, and optional exam dates"
+    },
+    "/resources/{resourceId}": {
+      "schema": { "$ref": "#/entities/resources" },
+      "description": "Private student-owned study resources, authorised external links, and metadata"
+    },
+    "/resource_bookmarks/{bookmarkId}": {
+      "schema": { "$ref": "#/entities/resource_bookmarks" },
+      "description": "Bookmarked resource references owned by the student"
+    },
+    "/resource_collections/{collectionId}": {
+      "schema": { "$ref": "#/entities/resource_collections" },
+      "description": "Personal study collections created by the student"
+    },
+    "/resource_collection_items/{itemId}": {
+      "schema": { "$ref": "#/entities/resource_collection_items" },
+      "description": "Join records linking student resources to personal collections"
+    },
+    "/resource_activity/{activityId}": {
+      "schema": { "$ref": "#/entities/resource_activity" },
+      "description": "Recently accessed resource tracking per student"
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/admins" },
+      "description": "Verified repository administrator UIDs"
+    },
+    "/catalogue_qualifications/{qualificationId}": {
+      "schema": { "$ref": "#/entities/catalogue_qualifications" },
+      "description": "Central Cambridge qualifications (IGCSE, O-Level, AS-Level, A-Level)"
+    },
+    "/catalogue_subjects/{subjectId}": {
+      "schema": { "$ref": "#/entities/catalogue_subjects" },
+      "description": "Central Cambridge subjects with genuine syllabus codes"
+    },
+    "/catalogue_syllabuses/{syllabusId}": {
+      "schema": { "$ref": "#/entities/catalogue_syllabuses" },
+      "description": "Central syllabus cycles mapped to Cambridge subjects"
+    },
+    "/exam_sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/exam_sessions" },
+      "description": "Central Cambridge examination sittings per year and session"
+    },
+    "/paper_components/{componentId}": {
+      "schema": { "$ref": "#/entities/paper_components" },
+      "description": "Structured Cambridge paper components and variants"
+    },
+    "/resource_sources/{sourceId}": {
+      "schema": { "$ref": "#/entities/resource_sources" },
+      "description": "Registered resource provider and adapter policies"
+    },
+    "/repository_resources/{resourceId}": {
+      "schema": { "$ref": "#/entities/repository_resources" },
+      "description": "Central verified Cambridge examination resource metadata and authorised references"
     },
     "/attempts/{attemptId}": {
       "schema": { "$ref": "#/entities/attempts" },
       "description": "Exam simulator attempt records"
+    },
+    "/answers/{answerId}": {
+      "schema": { "$ref": "#/entities/answers" },
+      "description": "Per-question or paper-notes answers and review flags belonging to an attempt"
+    },
+    "/scores/{scoreId}": {
+      "schema": { "$ref": "#/entities/scores" },
+      "description": "Student-entered manual score records linked to submitted attempts"
     },
     "/mistakes/{mistakeId}": {
       "schema": { "$ref": "#/entities/mistakes" },

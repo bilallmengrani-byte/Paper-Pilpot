@@ -48,6 +48,8 @@ describe('shared schemas and constants', () => {
       qualification: 'IGCSE',
       timezone: 'UTC',
       dailyGoalMinutes: 60,
+      onboardingCompleted: true,
+      onboardingStep: 6,
     });
     expect(valid.success).toBe(true);
 
@@ -68,6 +70,16 @@ describe('shared schemas and constants', () => {
       dailyGoalMinutes: 5,
     });
     expect(invalidGoal.success).toBe(false);
+
+    const invalidOnboardingStep = profileUpdateSchema.safeParse({
+      displayName: 'Amina',
+      board: 'Cambridge International',
+      qualification: 'IGCSE',
+      timezone: 'UTC',
+      dailyGoalMinutes: 45,
+      onboardingStep: 7,
+    });
+    expect(invalidOnboardingStep.success).toBe(false);
   });
 
   it('validates mistake records and defaults groups to private', () => {

@@ -9,7 +9,13 @@ import {
 } from 'react';
 import { onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
 import type { Profile, ProfileUpdatePayload } from '@paperpilot/shared';
-import { auth, firebaseConfigValidation, signOutUser, testConnection } from './firebase';
+import {
+  auth,
+  firebaseConfigValidation,
+  formatAppError,
+  signOutUser,
+  testConnection,
+} from './firebase';
 import { ensureProfile, updateProfilePreferences } from './profiles';
 
 interface AuthContextValue {
@@ -49,9 +55,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const ensured = await ensureProfile(activeUser);
       setProfile(ensured);
     } catch (error) {
-      setProfileError(
-        error instanceof Error ? error.message : 'Unable to load your student profile.',
-      );
+      setProfileError(formatAppError(error));
     } finally {
       setProfileLoading(false);
     }

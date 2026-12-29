@@ -47,6 +47,12 @@ export function parseProfileDocument(
     qualification: raw.qualification,
     timezone: typeof raw.timezone === 'string' ? raw.timezone : 'UTC',
     dailyGoalMinutes: typeof raw.dailyGoalMinutes === 'number' ? raw.dailyGoalMinutes : 45,
+    onboardingCompleted:
+      typeof raw.onboardingCompleted === 'boolean' ? raw.onboardingCompleted : false,
+    onboardingStep:
+      typeof raw.onboardingStep === 'number' && raw.onboardingStep >= 1 && raw.onboardingStep <= 6
+        ? raw.onboardingStep
+        : 1,
     createdAt: formatTimestamp(raw.createdAt),
     updatedAt: formatTimestamp(raw.updatedAt),
   };
@@ -107,6 +113,8 @@ export async function ensureProfile(user: User): Promise<Profile> {
     qualification: 'IGCSE',
     timezone: resolveDefaultTimezone(),
     dailyGoalMinutes: 45,
+    onboardingCompleted: false,
+    onboardingStep: 1,
   });
 
   try {
@@ -117,6 +125,8 @@ export async function ensureProfile(user: User): Promise<Profile> {
       qualification: validatedInput.qualification,
       timezone: validatedInput.timezone,
       dailyGoalMinutes: validatedInput.dailyGoalMinutes,
+      onboardingCompleted: false,
+      onboardingStep: 1,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
@@ -141,15 +151,23 @@ export async function updateProfilePreferences(
   const path = `profiles/${ownerUid}`;
 
   try {
-    // Only non-sensitive editable academic fields + server updatedAt are sent.
-    await updateDoc(doc(firestore, 'profiles', ownerUid), {
+    const payload: Record<string, unknown> = {
       displayName: validated.displayName,
       board: validated.board,
       qualification: validated.qualification,
       timezone: validated.timezone,
       dailyGoalMinutes: validated.dailyGoalMinutes,
       updatedAt: serverTimestamp(),
-    });
+    };
+    if (typeof validated.onboardingCompleted === 'boolean') {
+      payload.onboardingCompleted = validated.onboardingCompleted;
+    }
+    if (typeof validated.onboardingStep === 'number') {
+      payload.onboardingStep = validated.onboardingStep;
+    }
+
+    // Only non-sensitive editable academic fields + server updatedAt are sent.
+    await updateDoc(doc(firestore, 'profiles', ownerUid), payload);
 
     const updated = await fetchProfile(ownerUid);
     if (!updated) {

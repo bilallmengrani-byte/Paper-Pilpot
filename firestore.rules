@@ -14,6 +14,13 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email_verified == true && request.auth.token.email == 'bilalmengrani6@gmail.com') ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
     function incoming() {
       return request.resource.data;
     }
@@ -24,6 +31,14 @@ service cloud.firestore {
 
     function isValidId(id) {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidQualification(q) {
+      return q is string && q in ['IGCSE', 'O-Level', 'AS-Level', 'A-Level'] && q.size() <= 32;
+    }
+
+    function isValidHttpUrl(url) {
+      return url is string && url.size() >= 8 && url.size() <= 2000 && url.matches('^https?://[^/@\\s]+(/.*)?$');
     }
 
     function isValidProfile(data) {
@@ -44,6 +59,8 @@ service cloud.firestore {
           'qualification',
           'timezone',
           'dailyGoalMinutes',
+          'onboardingCompleted',
+          'onboardingStep',
           'createdAt',
           'updatedAt'
         ])
@@ -55,72 +72,1085 @@ service cloud.firestore {
         && data.board is string
         && data.board in ['Cambridge International']
         && data.board.size() <= 64
-        && data.qualification is string
-        && data.qualification in ['IGCSE', 'O-Level']
-        && data.qualification.size() <= 32
+        && isValidQualification(data.qualification)
         && data.timezone is string
         && data.timezone.size() >= 1
         && data.timezone.size() <= 64
         && data.dailyGoalMinutes is number
         && data.dailyGoalMinutes >= 10
         && data.dailyGoalMinutes <= 600
+        && (!('onboardingCompleted' in data) || data.onboardingCompleted is bool)
+        && (!('onboardingStep' in data) || (data.onboardingStep is number && data.onboardingStep >= 1 && data.onboardingStep <= 6))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
 
-    function isValidUserSubject(data) {
-      return data.keys().hasAll(['userId', 'subjectCode', 'subjectName', 'createdAt'])
-        && data.keys().hasOnly([
+    function isValidSubject(data) {
+      return data.keys().hasAll([
           'userId',
+          'board',
+          'qualification',
           'subjectCode',
           'subjectName',
-          'examDate',
-          'syllabusCode',
-          'createdAt'
+          'sourceType',
+          'isSampleData',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'board',
+          'qualification',
+          'subjectCode',
+          'subjectName',
+          'sourceType',
+          'isSampleData',
+          'createdAt',
+          'updatedAt'
         ])
         && isValidId(data.userId)
         && data.userId == request.auth.uid
+        && data.board is string
+        && data.board in ['Cambridge International']
+        && data.board.size() <= 64
+        && isValidQualification(data.qualification)
         && data.subjectCode is string
         && data.subjectCode.size() >= 1
-        && data.subjectCode.size() <= 16
+        && data.subjectCode.size() <= 24
+        && data.subjectCode.matches('^[a-zA-Z0-9_\\-]+$')
         && data.subjectName is string
         && data.subjectName.size() >= 1
         && data.subjectName.size() <= 100
-        && (!('examDate' in data) || (data.examDate is string && data.examDate.size() <= 32))
+        && data.sourceType is string
+        && data.sourceType in ['authorised_manual', 'student_custom', 'development_example']
+        && data.sourceType.size() <= 32
+        && data.isSampleData is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSyllabus(data) {
+      return data.keys().hasAll([
+          'userId',
+          'subjectId',
+          'board',
+          'qualification',
+          'syllabusCode',
+          'syllabusVersion',
+          'sourceType',
+          'isSampleData',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'subjectId',
+          'board',
+          'qualification',
+          'syllabusCode',
+          'syllabusVersion',
+          'effectiveFrom',
+          'effectiveTo',
+          'sourceType',
+          'isSampleData',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && isValidId(data.subjectId)
+        && data.board is string
+        && data.board in ['Cambridge International']
+        && data.board.size() <= 64
+        && isValidQualification(data.qualification)
+        && data.syllabusCode is string
+        && data.syllabusCode.size() >= 1
+        && data.syllabusCode.size() <= 32
+        && data.syllabusVersion is string
+        && data.syllabusVersion.size() >= 1
+        && data.syllabusVersion.size() <= 64
+        && (!('effectiveFrom' in data) || (data.effectiveFrom is string && data.effectiveFrom.size() <= 32))
+        && (!('effectiveTo' in data) || (data.effectiveTo is string && data.effectiveTo.size() <= 32))
+        && data.sourceType is string
+        && data.sourceType in ['authorised_manual', 'student_custom', 'development_example']
+        && data.sourceType.size() <= 32
+        && data.isSampleData is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function syllabusMatchesSubject(data) {
+      return existsAfter(/databases/$(database)/documents/subjects/$(data.subjectId))
+        && getAfter(/databases/$(database)/documents/subjects/$(data.subjectId)).data.userId == request.auth.uid
+        && getAfter(/databases/$(database)/documents/subjects/$(data.subjectId)).data.board == data.board
+        && getAfter(/databases/$(database)/documents/subjects/$(data.subjectId)).data.qualification == data.qualification;
+    }
+
+    function isValidTopic(data) {
+      return data.keys().hasAll([
+          'userId',
+          'subjectId',
+          'syllabusId',
+          'title',
+          'displayOrder',
+          'depth',
+          'isSampleData',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'subjectId',
+          'syllabusId',
+          'parentTopicId',
+          'title',
+          'description',
+          'displayOrder',
+          'depth',
+          'isSampleData',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && isValidId(data.subjectId)
+        && isValidId(data.syllabusId)
+        && (!('parentTopicId' in data) || isValidId(data.parentTopicId))
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 160
+        && (!('description' in data) || (data.description is string && data.description.size() <= 500))
+        && data.displayOrder is number
+        && data.displayOrder >= 0
+        && data.displayOrder <= 1000
+        && data.depth is number
+        && data.depth >= 0
+        && data.depth <= 5
+        && data.isSampleData is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function topicMatchesSyllabusAndParent(data, topicId) {
+      return existsAfter(/databases/$(database)/documents/syllabuses/$(data.syllabusId))
+        && getAfter(/databases/$(database)/documents/syllabuses/$(data.syllabusId)).data.userId == request.auth.uid
+        && getAfter(/databases/$(database)/documents/syllabuses/$(data.syllabusId)).data.subjectId == data.subjectId
+        && (
+          !('parentTopicId' in data) || (
+            data.parentTopicId != topicId
+            && existsAfter(/databases/$(database)/documents/topics/$(data.parentTopicId))
+            && getAfter(/databases/$(database)/documents/topics/$(data.parentTopicId)).data.userId == request.auth.uid
+            && getAfter(/databases/$(database)/documents/topics/$(data.parentTopicId)).data.syllabusId == data.syllabusId
+            && getAfter(/databases/$(database)/documents/topics/$(data.parentTopicId)).data.subjectId == data.subjectId
+          )
+        );
+    }
+
+    function isValidUserSubject(data) {
+      return data.keys().hasAll([
+          'userId',
+          'board',
+          'qualification',
+          'subjectId',
+          'subjectCode',
+          'subjectName',
+          'isSampleData',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'board',
+          'qualification',
+          'subjectId',
+          'subjectCode',
+          'subjectName',
+          'syllabusId',
+          'syllabusCode',
+          'syllabusVersion',
+          'examDate',
+          'examSession',
+          'isSampleData',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && data.board is string
+        && data.board in ['Cambridge International']
+        && data.board.size() <= 64
+        && isValidQualification(data.qualification)
+        && isValidId(data.subjectId)
+        && data.subjectCode is string
+        && data.subjectCode.size() >= 1
+        && data.subjectCode.size() <= 24
+        && data.subjectName is string
+        && data.subjectName.size() >= 1
+        && data.subjectName.size() <= 100
+        && (!('syllabusId' in data) || isValidId(data.syllabusId))
         && (!('syllabusCode' in data) || (data.syllabusCode is string && data.syllabusCode.size() <= 32))
+        && (!('syllabusVersion' in data) || (data.syllabusVersion is string && data.syllabusVersion.size() <= 64))
+        && (!('examDate' in data) || (data.examDate is string && data.examDate.size() <= 32))
+        && (!('examSession' in data) || (data.examSession is string && data.examSession in ['Feb/Mar', 'May/Jun', 'Oct/Nov'] && data.examSession.size() <= 16))
+        && data.isSampleData is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function userSubjectMatchesRelations(data) {
+      return existsAfter(/databases/$(database)/documents/subjects/$(data.subjectId))
+        && getAfter(/databases/$(database)/documents/subjects/$(data.subjectId)).data.userId == request.auth.uid
+        && getAfter(/databases/$(database)/documents/subjects/$(data.subjectId)).data.board == data.board
+        && getAfter(/databases/$(database)/documents/subjects/$(data.subjectId)).data.qualification == data.qualification
+        && (
+          !('syllabusId' in data) || (
+            existsAfter(/databases/$(database)/documents/syllabuses/$(data.syllabusId))
+            && getAfter(/databases/$(database)/documents/syllabuses/$(data.syllabusId)).data.userId == request.auth.uid
+            && getAfter(/databases/$(database)/documents/syllabuses/$(data.syllabusId)).data.subjectId == data.subjectId
+            && getAfter(/databases/$(database)/documents/syllabuses/$(data.syllabusId)).data.board == data.board
+            && getAfter(/databases/$(database)/documents/syllabuses/$(data.syllabusId)).data.qualification == data.qualification
+          )
+        );
+    }
+
+    function isValidResource(data) {
+      return data.keys().hasAll([
+          'userId',
+          'subjectId',
+          'subjectCode',
+          'subjectName',
+          'resourceType',
+          'title',
+          'storageKind',
+          'sourceType',
+          'authorisationStatus',
+          'availabilityStatus',
+          'isSampleData',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'subjectId',
+          'subjectCode',
+          'subjectName',
+          'syllabusId',
+          'syllabusCode',
+          'resourceType',
+          'title',
+          'paperCode',
+          'description',
+          'year',
+          'session',
+          'variant',
+          'component',
+          'storageKind',
+          'externalUrl',
+          'fileName',
+          'mimeType',
+          'fileSizeBytes',
+          'sourceType',
+          'authorisationStatus',
+          'availabilityStatus',
+          'isSampleData',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && isValidId(data.subjectId)
+        && data.subjectCode is string
+        && data.subjectCode.size() >= 1
+        && data.subjectCode.size() <= 24
+        && data.subjectName is string
+        && data.subjectName.size() >= 1
+        && data.subjectName.size() <= 100
+        && (!('syllabusId' in data) || isValidId(data.syllabusId))
+        && (!('syllabusCode' in data) || (data.syllabusCode is string && data.syllabusCode.size() <= 32))
+        && data.resourceType is string
+        && data.resourceType in [
+          'question_paper',
+          'mark_scheme',
+          'examiner_report',
+          'syllabus',
+          'personal_note',
+          'formula_sheet'
+        ]
+        && data.resourceType.size() <= 32
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 200
+        && (!('paperCode' in data) || (data.paperCode is string && data.paperCode.size() >= 1 && data.paperCode.size() <= 32 && data.paperCode.matches('^[a-zA-Z0-9_./\\-]+$')))
+        && (!('description' in data) || (data.description is string && data.description.size() <= 500))
+        && (!('year' in data) || (data.year is number && data.year >= 1990 && data.year <= 2040))
+        && (!('session' in data) || (data.session is string && data.session in ['Feb/Mar', 'May/Jun', 'Oct/Nov'] && data.session.size() <= 16))
+        && (!('variant' in data) || (data.variant is string && data.variant.size() <= 16))
+        && (!('component' in data) || (data.component is string && data.component.size() <= 32))
+        && data.storageKind is string
+        && data.storageKind in ['external_link', 'student_file', 'metadata_only']
+        && data.storageKind.size() <= 24
+        && (!('externalUrl' in data) || isValidHttpUrl(data.externalUrl))
+        && (data.storageKind != 'external_link' || ('externalUrl' in data))
+        && (!('fileName' in data) || (data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 180))
+        && (!('mimeType' in data) || (data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 80))
+        && (!('fileSizeBytes' in data) || (data.fileSizeBytes is number && data.fileSizeBytes >= 1 && data.fileSizeBytes <= 26214400))
+        && (data.storageKind != 'student_file' || ('fileName' in data && 'fileSizeBytes' in data))
+        && data.sourceType is string
+        && data.sourceType in ['authorised_external', 'user_upload', 'original_sample']
+        && data.sourceType.size() <= 32
+        && data.authorisationStatus is string
+        && data.authorisationStatus in ['authorised', 'student_owned', 'unverified', 'unavailable']
+        && data.authorisationStatus.size() <= 32
+        && data.availabilityStatus is string
+        && data.availabilityStatus in ['available', 'unavailable', 'local_device_only']
+        && data.availabilityStatus.size() <= 32
+        && data.isSampleData is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function resourceMatchesRelations(data) {
+      return existsAfter(/databases/$(database)/documents/subjects/$(data.subjectId))
+        && getAfter(/databases/$(database)/documents/subjects/$(data.subjectId)).data.userId == request.auth.uid
+        && (
+          !('syllabusId' in data) || (
+            existsAfter(/databases/$(database)/documents/syllabuses/$(data.syllabusId))
+            && getAfter(/databases/$(database)/documents/syllabuses/$(data.syllabusId)).data.userId == request.auth.uid
+            && getAfter(/databases/$(database)/documents/syllabuses/$(data.syllabusId)).data.subjectId == data.subjectId
+          )
+        );
+    }
+
+    function isValidResourceBookmark(data) {
+      return data.keys().hasAll(['userId', 'resourceId', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'resourceId', 'createdAt'])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && isValidId(data.resourceId)
         && data.createdAt is timestamp;
     }
 
+    function isValidResourceCollection(data) {
+      return data.keys().hasAll(['userId', 'name', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'name', 'description', 'createdAt', 'updatedAt'])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 80
+        && (!('description' in data) || (data.description is string && data.description.size() <= 240))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidResourceCollectionItem(data) {
+      return data.keys().hasAll(['userId', 'collectionId', 'resourceId', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'collectionId', 'resourceId', 'createdAt'])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && isValidId(data.collectionId)
+        && isValidId(data.resourceId)
+        && data.createdAt is timestamp;
+    }
+
+    function collectionItemMatchesRelations(data) {
+      return existsAfter(/databases/$(database)/documents/resource_collections/$(data.collectionId))
+        && getAfter(/databases/$(database)/documents/resource_collections/$(data.collectionId)).data.userId == request.auth.uid
+        && existsAfter(/databases/$(database)/documents/resources/$(data.resourceId))
+        && getAfter(/databases/$(database)/documents/resources/$(data.resourceId)).data.userId == request.auth.uid;
+    }
+
+    function isValidResourceActivity(data) {
+      return data.keys().hasAll(['userId', 'resourceId', 'lastAccessedAt', 'accessCount'])
+        && data.keys().hasOnly(['userId', 'resourceId', 'lastAccessedAt', 'accessCount'])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && isValidId(data.resourceId)
+        && data.lastAccessedAt is timestamp
+        && data.accessCount is number
+        && data.accessCount >= 1
+        && data.accessCount <= 1000000;
+    }
+
+    // Central Cambridge Repository Validators
+    function isValidAdminDoc(data) {
+      return data.keys().hasAll(['userId', 'label', 'grantedBy', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'label', 'grantedBy', 'createdAt'])
+        && isValidId(data.userId)
+        && data.label is string
+        && data.label.size() >= 1
+        && data.label.size() <= 80
+        && isValidId(data.grantedBy)
+        && data.grantedBy == request.auth.uid
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCatalogueQualification(data) {
+      return data.keys().hasAll([
+          'board',
+          'qualification',
+          'name',
+          'description',
+          'displayOrder',
+          'isActive',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'board',
+          'qualification',
+          'name',
+          'description',
+          'displayOrder',
+          'isActive',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.board is string
+        && data.board in ['Cambridge International']
+        && data.board.size() <= 64
+        && isValidQualification(data.qualification)
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 80
+        && data.description is string
+        && data.description.size() >= 1
+        && data.description.size() <= 320
+        && data.displayOrder is number
+        && data.displayOrder >= 0
+        && data.displayOrder <= 50
+        && data.isActive is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCatalogueSubject(data) {
+      return data.keys().hasAll([
+          'qualificationId',
+          'board',
+          'qualification',
+          'subjectCode',
+          'subjectName',
+          'subjectGroup',
+          'isActive',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'qualificationId',
+          'board',
+          'qualification',
+          'subjectCode',
+          'subjectName',
+          'subjectGroup',
+          'officialInfoUrl',
+          'isActive',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.qualificationId)
+        && data.board is string
+        && data.board in ['Cambridge International']
+        && data.board.size() <= 64
+        && isValidQualification(data.qualification)
+        && data.subjectCode is string
+        && data.subjectCode.size() >= 1
+        && data.subjectCode.size() <= 24
+        && data.subjectCode.matches('^[a-zA-Z0-9_./\\-]+$')
+        && data.subjectName is string
+        && data.subjectName.size() >= 1
+        && data.subjectName.size() <= 120
+        && data.subjectGroup is string
+        && data.subjectGroup in [
+          'Mathematics',
+          'Sciences',
+          'Computing & Technology',
+          'Business & Economics',
+          'Languages',
+          'Humanities & Social Sciences',
+          'Other'
+        ]
+        && data.subjectGroup.size() <= 48
+        && (!('officialInfoUrl' in data) || isValidHttpUrl(data.officialInfoUrl))
+        && data.isActive is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCatalogueSyllabus(data) {
+      return data.keys().hasAll([
+          'qualificationId',
+          'subjectId',
+          'board',
+          'qualification',
+          'subjectCode',
+          'syllabusCode',
+          'syllabusVersion',
+          'effectiveFromYear',
+          'effectiveToYear',
+          'isActive',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'qualificationId',
+          'subjectId',
+          'board',
+          'qualification',
+          'subjectCode',
+          'syllabusCode',
+          'syllabusVersion',
+          'effectiveFromYear',
+          'effectiveToYear',
+          'officialSyllabusUrl',
+          'isActive',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.qualificationId)
+        && isValidId(data.subjectId)
+        && data.board is string
+        && data.board in ['Cambridge International']
+        && data.board.size() <= 64
+        && isValidQualification(data.qualification)
+        && data.subjectCode is string
+        && data.subjectCode.size() >= 1
+        && data.subjectCode.size() <= 24
+        && data.syllabusCode is string
+        && data.syllabusCode.size() >= 1
+        && data.syllabusCode.size() <= 32
+        && data.syllabusVersion is string
+        && data.syllabusVersion.size() >= 1
+        && data.syllabusVersion.size() <= 64
+        && data.effectiveFromYear is number
+        && data.effectiveFromYear >= 1995
+        && data.effectiveFromYear <= 2040
+        && data.effectiveToYear is number
+        && data.effectiveToYear >= data.effectiveFromYear
+        && data.effectiveToYear <= 2045
+        && (!('officialSyllabusUrl' in data) || isValidHttpUrl(data.officialSyllabusUrl))
+        && data.isActive is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidExamSession(data) {
+      return data.keys().hasAll([
+          'board',
+          'qualificationId',
+          'qualification',
+          'year',
+          'session',
+          'sessionCode',
+          'label',
+          'isActive',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'board',
+          'qualificationId',
+          'qualification',
+          'year',
+          'session',
+          'sessionCode',
+          'label',
+          'isActive',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.board is string
+        && data.board in ['Cambridge International']
+        && data.board.size() <= 64
+        && isValidId(data.qualificationId)
+        && isValidQualification(data.qualification)
+        && data.year is number
+        && data.year >= 1995
+        && data.year <= 2040
+        && data.session is string
+        && data.session in ['Feb/Mar', 'May/Jun', 'Oct/Nov']
+        && data.session.size() <= 16
+        && data.sessionCode is string
+        && data.sessionCode.size() >= 1
+        && data.sessionCode.size() <= 16
+        && data.label is string
+        && data.label.size() >= 1
+        && data.label.size() <= 48
+        && data.isActive is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPaperComponent(data) {
+      return data.keys().hasAll([
+          'qualificationId',
+          'subjectId',
+          'subjectCode',
+          'paperNumber',
+          'variant',
+          'componentCode',
+          'title',
+          'assessmentType',
+          'isActive',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'qualificationId',
+          'subjectId',
+          'syllabusId',
+          'subjectCode',
+          'paperNumber',
+          'variant',
+          'componentCode',
+          'title',
+          'assessmentType',
+          'durationMinutes',
+          'totalMarks',
+          'isActive',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.qualificationId)
+        && isValidId(data.subjectId)
+        && (!('syllabusId' in data) || isValidId(data.syllabusId))
+        && data.subjectCode is string
+        && data.subjectCode.size() >= 1
+        && data.subjectCode.size() <= 24
+        && data.paperNumber is string
+        && data.paperNumber.size() >= 1
+        && data.paperNumber.size() <= 16
+        && data.variant is string
+        && data.variant.size() >= 1
+        && data.variant.size() <= 16
+        && data.componentCode is string
+        && data.componentCode.size() >= 1
+        && data.componentCode.size() <= 24
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 160
+        && data.assessmentType is string
+        && data.assessmentType.size() >= 1
+        && data.assessmentType.size() <= 64
+        && (!('durationMinutes' in data) || (data.durationMinutes is number && data.durationMinutes >= 1 && data.durationMinutes <= 600))
+        && (!('totalMarks' in data) || (data.totalMarks is number && data.totalMarks >= 1 && data.totalMarks <= 500))
+        && data.isActive is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidResourceSource(data) {
+      return data.keys().hasAll([
+          'name',
+          'providerType',
+          'adapterKey',
+          'baseUrl',
+          'attributionText',
+          'termsSummary',
+          'supportsInlineEmbed',
+          'hasPublicApi',
+          'redistributionPermitted',
+          'availabilityStatus',
+          'isActive',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'name',
+          'providerType',
+          'adapterKey',
+          'baseUrl',
+          'attributionText',
+          'termsSummary',
+          'supportsInlineEmbed',
+          'hasPublicApi',
+          'redistributionPermitted',
+          'availabilityStatus',
+          'isActive',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 120
+        && data.providerType is string
+        && data.providerType in ['official_cambridge', 'authorised_partner', 'open_educational', 'curated_reference']
+        && data.providerType.size() <= 32
+        && data.adapterKey is string
+        && data.adapterKey in ['cambridge_official', 'authorised_manifest', 'manual_curated']
+        && data.adapterKey.size() <= 32
+        && isValidHttpUrl(data.baseUrl)
+        && data.attributionText is string
+        && data.attributionText.size() >= 1
+        && data.attributionText.size() <= 240
+        && data.termsSummary is string
+        && data.termsSummary.size() >= 1
+        && data.termsSummary.size() <= 400
+        && data.supportsInlineEmbed is bool
+        && data.hasPublicApi is bool
+        && data.redistributionPermitted is bool
+        && data.availabilityStatus is string
+        && data.availabilityStatus in ['operational', 'degraded', 'unavailable']
+        && data.availabilityStatus.size() <= 24
+        && data.isActive is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRepositoryResource(data) {
+      return data.keys().hasAll([
+          'board',
+          'qualificationId',
+          'qualification',
+          'subjectId',
+          'subjectCode',
+          'subjectName',
+          'syllabusCode',
+          'sessionId',
+          'examYear',
+          'examSession',
+          'paperNumber',
+          'paperVariant',
+          'componentCode',
+          'resourceType',
+          'documentTitle',
+          'sourceId',
+          'sourceName',
+          'providerType',
+          'allowEmbed',
+          'accessPermission',
+          'isPublicCatalog',
+          'availabilityStatus',
+          'fileFormat',
+          'dedupeKey',
+          'pairedPaperGroupKey',
+          'searchTokens',
+          'createdByUid',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'board',
+          'qualificationId',
+          'qualification',
+          'subjectId',
+          'subjectCode',
+          'subjectName',
+          'syllabusId',
+          'syllabusCode',
+          'sessionId',
+          'examYear',
+          'examSession',
+          'componentId',
+          'paperNumber',
+          'paperVariant',
+          'componentCode',
+          'resourceType',
+          'documentTitle',
+          'sourceId',
+          'sourceName',
+          'providerType',
+          'sourceUrl',
+          'allowEmbed',
+          'accessPermission',
+          'isPublicCatalog',
+          'availabilityStatus',
+          'fileFormat',
+          'dedupeKey',
+          'pairedPaperGroupKey',
+          'searchTokens',
+          'notes',
+          'createdByUid',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.board is string
+        && data.board in ['Cambridge International']
+        && data.board.size() <= 64
+        && isValidId(data.qualificationId)
+        && isValidQualification(data.qualification)
+        && isValidId(data.subjectId)
+        && data.subjectCode is string
+        && data.subjectCode.size() >= 1
+        && data.subjectCode.size() <= 24
+        && data.subjectName is string
+        && data.subjectName.size() >= 1
+        && data.subjectName.size() <= 120
+        && (!('syllabusId' in data) || isValidId(data.syllabusId))
+        && data.syllabusCode is string
+        && data.syllabusCode.size() >= 1
+        && data.syllabusCode.size() <= 32
+        && isValidId(data.sessionId)
+        && data.examYear is number
+        && data.examYear >= 1995
+        && data.examYear <= 2040
+        && data.examSession is string
+        && data.examSession in ['Feb/Mar', 'May/Jun', 'Oct/Nov']
+        && data.examSession.size() <= 16
+        && (!('componentId' in data) || isValidId(data.componentId))
+        && data.paperNumber is string
+        && data.paperNumber.size() >= 1
+        && data.paperNumber.size() <= 16
+        && data.paperVariant is string
+        && data.paperVariant.size() >= 1
+        && data.paperVariant.size() <= 16
+        && data.componentCode is string
+        && data.componentCode.size() >= 1
+        && data.componentCode.size() <= 24
+        && data.resourceType is string
+        && data.resourceType in [
+          'question_paper',
+          'mark_scheme',
+          'examiner_report',
+          'grade_threshold',
+          'syllabus_guide'
+        ]
+        && data.resourceType.size() <= 32
+        && data.documentTitle is string
+        && data.documentTitle.size() >= 1
+        && data.documentTitle.size() <= 220
+        && isValidId(data.sourceId)
+        && data.sourceName is string
+        && data.sourceName.size() >= 1
+        && data.sourceName.size() <= 120
+        && data.providerType is string
+        && data.providerType in ['official_cambridge', 'authorised_partner', 'open_educational', 'curated_reference']
+        && data.providerType.size() <= 32
+        && (!('sourceUrl' in data) || isValidHttpUrl(data.sourceUrl))
+        && (
+          data.providerType != 'official_cambridge' ||
+          !('sourceUrl' in data) ||
+          data.sourceUrl.matches('^https?://([a-zA-Z0-9-]+\\.)*cambridgeinternational\\.org(/.*)?$')
+        )
+        && data.allowEmbed is bool
+        && data.accessPermission is string
+        && data.accessPermission in ['public_authenticated', 'authorised_embed', 'external_redirect', 'restricted_private']
+        && data.accessPermission.size() <= 32
+        && data.isPublicCatalog is bool
+        && data.isPublicCatalog == (data.accessPermission != 'restricted_private')
+        && data.availabilityStatus is string
+        && data.availabilityStatus in ['available', 'external_only', 'metadata_only', 'unavailable']
+        && data.availabilityStatus.size() <= 24
+        && data.fileFormat is string
+        && data.fileFormat in ['pdf', 'html', 'external_page']
+        && data.fileFormat.size() <= 24
+        && data.dedupeKey is string
+        && data.dedupeKey.size() >= 1
+        && data.dedupeKey.size() <= 128
+        && data.dedupeKey.matches('^[a-zA-Z0-9_./\\-]+$')
+        && data.pairedPaperGroupKey is string
+        && data.pairedPaperGroupKey.size() >= 1
+        && data.pairedPaperGroupKey.size() <= 128
+        && data.pairedPaperGroupKey.matches('^[a-zA-Z0-9_./\\-]+$')
+        && data.searchTokens is list
+        && data.searchTokens.size() >= 1
+        && data.searchTokens.size() <= 20
+        && data.searchTokens[0] is string
+        && data.searchTokens[0].size() >= 1
+        && data.searchTokens[0].size() <= 64
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 500))
+        && isValidId(data.createdByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function repositoryResourceRelationsValid(data) {
+      return existsAfter(/databases/$(database)/documents/catalogue_qualifications/$(data.qualificationId))
+        && existsAfter(/databases/$(database)/documents/catalogue_subjects/$(data.subjectId))
+        && getAfter(/databases/$(database)/documents/catalogue_subjects/$(data.subjectId)).data.qualificationId == data.qualificationId
+        && existsAfter(/databases/$(database)/documents/exam_sessions/$(data.sessionId))
+        && getAfter(/databases/$(database)/documents/exam_sessions/$(data.sessionId)).data.qualificationId == data.qualificationId
+        && existsAfter(/databases/$(database)/documents/resource_sources/$(data.sourceId));
+    }
+
     function isValidAttempt(data) {
-      return data.keys().hasAll(['userId', 'paperId', 'subjectCode', 'status', 'startedAt'])
+      return data.keys().hasAll([
+          'userId',
+          'paperId',
+          'resourceSource',
+          'storageKind',
+          'subjectCode',
+          'elapsedSeconds',
+          'status',
+          'questionCount',
+          'answeredCount',
+          'flaggedCount',
+          'startedAt',
+          'lastActiveAt',
+          'updatedAt'
+        ])
         && data.keys().hasOnly([
           'userId',
           'paperId',
           'paperTitle',
+          'resourceSource',
+          'storageKind',
           'subjectCode',
-          'durationSeconds',
+          'subjectName',
+          'qualification',
+          'paperCode',
+          'instructionsNote',
+          'targetDurationSeconds',
+          'elapsedSeconds',
           'status',
+          'questionCount',
+          'answeredCount',
+          'flaggedCount',
           'totalMarks',
           'score',
-          'answers',
+          'scoreIsStudentEntered',
           'startedAt',
-          'submittedAt'
+          'lastActiveAt',
+          'pausedAt',
+          'submittedAt',
+          'abandonedAt',
+          'updatedAt'
         ])
         && isValidId(data.userId)
         && data.userId == request.auth.uid
         && isValidId(data.paperId)
+        && data.resourceSource is string
+        && data.resourceSource in ['personal_library', 'cambridge_repository']
+        && data.resourceSource.size() <= 32
+        && data.storageKind is string
+        && data.storageKind in ['external_link', 'student_file', 'metadata_only']
+        && data.storageKind.size() <= 24
         && data.subjectCode is string
         && data.subjectCode.size() >= 1
-        && data.subjectCode.size() <= 16
+        && data.subjectCode.size() <= 24
+        && (!('paperTitle' in data) || (data.paperTitle is string && data.paperTitle.size() >= 1 && data.paperTitle.size() <= 200))
+        && (!('subjectName' in data) || (data.subjectName is string && data.subjectName.size() <= 120))
+        && (!('qualification' in data) || isValidQualification(data.qualification))
+        && (!('paperCode' in data) || (data.paperCode is string && data.paperCode.size() <= 32))
+        && (!('instructionsNote' in data) || (data.instructionsNote is string && data.instructionsNote.size() <= 500))
+        && (!('targetDurationSeconds' in data) || (data.targetDurationSeconds is number && data.targetDurationSeconds >= 60 && data.targetDurationSeconds <= 36000))
+        && data.elapsedSeconds is number
+        && data.elapsedSeconds >= 0
+        && data.elapsedSeconds <= 36000
         && data.status is string
-        && data.status in ['in_progress', 'paused', 'submitted']
-        && data.startedAt is timestamp
-        && (!('paperTitle' in data) || (data.paperTitle is string && data.paperTitle.size() <= 200))
-        && (!('durationSeconds' in data) || (data.durationSeconds is number && data.durationSeconds >= 0))
+        && data.status in ['in_progress', 'paused', 'submitted', 'abandoned']
+        && data.status.size() <= 24
+        && data.questionCount is number
+        && data.questionCount >= 0
+        && data.questionCount <= 100
+        && data.answeredCount is number
+        && data.answeredCount >= 0
+        && data.answeredCount <= data.questionCount
+        && data.flaggedCount is number
+        && data.flaggedCount >= 0
+        && data.flaggedCount <= data.questionCount
         && (!('totalMarks' in data) || (data.totalMarks is number && data.totalMarks >= 1 && data.totalMarks <= 500))
         && (!('score' in data) || (data.score is number && data.score >= 0 && data.score <= 500))
-        && (!('answers' in data) || (data.answers is string && data.answers.size() <= 65536))
-        && (!('submittedAt' in data) || data.submittedAt is timestamp);
+        && (!('score' in data) || !('totalMarks' in data) || data.score <= data.totalMarks)
+        && (!('scoreIsStudentEntered' in data) || data.scoreIsStudentEntered is bool)
+        && data.startedAt is timestamp
+        && data.lastActiveAt is timestamp
+        && (!('pausedAt' in data) || data.pausedAt is timestamp)
+        && (!('submittedAt' in data) || data.submittedAt is timestamp)
+        && (!('abandonedAt' in data) || data.abandonedAt is timestamp)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAnswer(data) {
+      return data.keys().hasAll([
+          'userId',
+          'attemptId',
+          'questionReference',
+          'displayOrder',
+          'answerType',
+          'content',
+          'flaggedForReview',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'attemptId',
+          'questionReference',
+          'displayOrder',
+          'answerType',
+          'content',
+          'flaggedForReview',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && isValidId(data.attemptId)
+        && data.questionReference is string
+        && data.questionReference.size() >= 1
+        && data.questionReference.size() <= 64
+        && data.displayOrder is number
+        && data.displayOrder >= 0
+        && data.displayOrder <= 100
+        && data.answerType is string
+        && data.answerType in ['text_note', 'structured_response']
+        && data.answerType.size() <= 24
+        && data.content is string
+        && data.content.size() <= 20000
+        && data.flaggedForReview is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function parentAttemptIsActiveOwned(attemptId) {
+      return exists(/databases/$(database)/documents/attempts/$(attemptId))
+        && get(/databases/$(database)/documents/attempts/$(attemptId)).data.userId == request.auth.uid
+        && get(/databases/$(database)/documents/attempts/$(attemptId)).data.status in ['in_progress', 'paused'];
+    }
+
+    function isValidScore(data) {
+      return data.keys().hasAll([
+          'userId',
+          'attemptId',
+          'awardedMarks',
+          'totalMarks',
+          'percentage',
+          'markingMethod',
+          'isStudentEntered',
+          'recordedAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'attemptId',
+          'awardedMarks',
+          'totalMarks',
+          'percentage',
+          'markingMethod',
+          'isStudentEntered',
+          'gradeNote',
+          'notes',
+          'recordedAt',
+          'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && isValidId(data.attemptId)
+        && data.totalMarks is number
+        && data.totalMarks >= 1
+        && data.totalMarks <= 500
+        && data.awardedMarks is number
+        && data.awardedMarks >= 0
+        && data.awardedMarks <= data.totalMarks
+        && data.percentage is number
+        && data.percentage >= 0
+        && data.percentage <= 100
+        && data.markingMethod is string
+        && data.markingMethod == 'manual_student'
+        && data.markingMethod.size() <= 24
+        && data.isStudentEntered is bool
+        && data.isStudentEntered == true
+        && (!('gradeNote' in data) || (data.gradeNote is string && data.gradeNote.size() <= 32))
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000))
+        && data.recordedAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function parentAttemptIsSubmittedOwned(attemptId) {
+      return exists(/databases/$(database)/documents/attempts/$(attemptId))
+        && get(/databases/$(database)/documents/attempts/$(attemptId)).data.userId == request.auth.uid
+        && get(/databases/$(database)/documents/attempts/$(attemptId)).data.status == 'submitted';
     }
 
     function isValidMistake(data) {
@@ -301,58 +1331,626 @@ service cloud.firestore {
           'qualification',
           'timezone',
           'dailyGoalMinutes',
+          'onboardingCompleted',
+          'onboardingStep',
           'updatedAt'
         ]);
       allow delete: if isOwner(userId) && isValidId(userId);
     }
 
-    // User Subjects
+    // Academic Subjects (owner-isolated)
+    match /subjects/{subjectId} {
+      allow get: if isSignedIn() && isValidId(subjectId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn()
+        && isValidId(subjectId)
+        && isValidSubject(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn()
+        && isValidId(subjectId)
+        && existing().userId == request.auth.uid
+        && isValidSubject(incoming())
+        && incoming().userId == existing().userId
+        && incoming().board == existing().board
+        && incoming().qualification == existing().qualification
+        && incoming().subjectCode == existing().subjectCode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'subjectName',
+          'sourceType',
+          'isSampleData',
+          'updatedAt'
+        ]);
+      allow delete: if isSignedIn() && isValidId(subjectId) && existing().userId == request.auth.uid;
+    }
+
+    // Syllabus Versions (must belong to valid owner subject + board + qualification)
+    match /syllabuses/{syllabusId} {
+      allow get: if isSignedIn() && isValidId(syllabusId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn()
+        && isValidId(syllabusId)
+        && isValidSyllabus(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && syllabusMatchesSubject(incoming());
+      allow update: if isSignedIn()
+        && isValidId(syllabusId)
+        && existing().userId == request.auth.uid
+        && isValidSyllabus(incoming())
+        && incoming().userId == existing().userId
+        && incoming().subjectId == existing().subjectId
+        && incoming().board == existing().board
+        && incoming().qualification == existing().qualification
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'syllabusCode',
+          'syllabusVersion',
+          'effectiveFrom',
+          'effectiveTo',
+          'sourceType',
+          'isSampleData',
+          'updatedAt'
+        ]);
+      allow delete: if isSignedIn() && isValidId(syllabusId) && existing().userId == request.auth.uid;
+    }
+
+    // Hierarchical Topics (parent/child within syllabus & subject)
+    match /topics/{topicId} {
+      allow get: if isSignedIn() && isValidId(topicId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn()
+        && isValidId(topicId)
+        && isValidTopic(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && topicMatchesSyllabusAndParent(incoming(), topicId);
+      allow update: if isSignedIn()
+        && isValidId(topicId)
+        && existing().userId == request.auth.uid
+        && isValidTopic(incoming())
+        && incoming().userId == existing().userId
+        && incoming().subjectId == existing().subjectId
+        && incoming().syllabusId == existing().syllabusId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && topicMatchesSyllabusAndParent(incoming(), topicId)
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'parentTopicId',
+          'title',
+          'description',
+          'displayOrder',
+          'depth',
+          'isSampleData',
+          'updatedAt'
+        ]);
+      allow delete: if isSignedIn() && isValidId(topicId) && existing().userId == request.auth.uid;
+    }
+
+    // User Subjects (validated against subject and optional syllabus)
     match /user_subjects/{subjectId} {
       allow get: if isSignedIn() && isValidId(subjectId) && existing().userId == request.auth.uid;
       allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
       allow create: if isSignedIn()
         && isValidId(subjectId)
         && isValidUserSubject(incoming())
-        && incoming().createdAt == request.time;
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && userSubjectMatchesRelations(incoming());
       allow update: if isSignedIn()
         && isValidId(subjectId)
         && existing().userId == request.auth.uid
         && isValidUserSubject(incoming())
         && incoming().userId == existing().userId
+        && incoming().subjectId == existing().subjectId
+        && incoming().board == existing().board
+        && incoming().qualification == existing().qualification
         && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && userSubjectMatchesRelations(incoming())
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'subjectCode',
           'subjectName',
+          'syllabusId',
+          'syllabusCode',
+          'syllabusVersion',
           'examDate',
-          'syllabusCode'
+          'examSession',
+          'isSampleData',
+          'updatedAt'
         ]);
       allow delete: if isSignedIn() && isValidId(subjectId) && existing().userId == request.auth.uid;
     }
 
-    // Exam Simulator Attempts
+    // Past-Paper and Study Resources (owner-isolated)
+    match /resources/{resourceId} {
+      allow get: if isSignedIn() && isValidId(resourceId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn()
+        && isValidId(resourceId)
+        && isValidResource(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && resourceMatchesRelations(incoming());
+      allow update: if isSignedIn()
+        && isValidId(resourceId)
+        && existing().userId == request.auth.uid
+        && isValidResource(incoming())
+        && incoming().userId == existing().userId
+        && incoming().subjectId == existing().subjectId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && resourceMatchesRelations(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'syllabusId',
+          'syllabusCode',
+          'resourceType',
+          'title',
+          'paperCode',
+          'description',
+          'year',
+          'session',
+          'variant',
+          'component',
+          'storageKind',
+          'externalUrl',
+          'fileName',
+          'mimeType',
+          'fileSizeBytes',
+          'sourceType',
+          'authorisationStatus',
+          'availabilityStatus',
+          'isSampleData',
+          'updatedAt'
+        ]);
+      allow delete: if isSignedIn() && isValidId(resourceId) && existing().userId == request.auth.uid;
+    }
+
+    // Resource Bookmarks (owner-isolated, validated resource ownership)
+    match /resource_bookmarks/{bookmarkId} {
+      allow get: if isSignedIn() && isValidId(bookmarkId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn()
+        && isValidId(bookmarkId)
+        && isValidResourceBookmark(incoming())
+        && incoming().createdAt == request.time
+        && existsAfter(/databases/$(database)/documents/resources/$(incoming().resourceId))
+        && getAfter(/databases/$(database)/documents/resources/$(incoming().resourceId)).data.userId == request.auth.uid;
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(bookmarkId) && existing().userId == request.auth.uid;
+    }
+
+    // Personal Resource Collections (private to student owner)
+    match /resource_collections/{collectionId} {
+      allow get: if isSignedIn() && isValidId(collectionId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn()
+        && isValidId(collectionId)
+        && isValidResourceCollection(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn()
+        && isValidId(collectionId)
+        && existing().userId == request.auth.uid
+        && isValidResourceCollection(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name',
+          'description',
+          'updatedAt'
+        ]);
+      allow delete: if isSignedIn() && isValidId(collectionId) && existing().userId == request.auth.uid;
+    }
+
+    // Collection Membership Links (owner-isolated, validates collection & resource)
+    match /resource_collection_items/{itemId} {
+      allow get: if isSignedIn() && isValidId(itemId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn()
+        && isValidId(itemId)
+        && isValidResourceCollectionItem(incoming())
+        && incoming().createdAt == request.time
+        && collectionItemMatchesRelations(incoming());
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(itemId) && existing().userId == request.auth.uid;
+    }
+
+    // Recently Accessed Resource Activity (owner-isolated)
+    match /resource_activity/{activityId} {
+      allow get: if isSignedIn() && isValidId(activityId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn()
+        && isValidId(activityId)
+        && isValidResourceActivity(incoming())
+        && incoming().lastAccessedAt == request.time
+        && existsAfter(/databases/$(database)/documents/resources/$(incoming().resourceId))
+        && getAfter(/databases/$(database)/documents/resources/$(incoming().resourceId)).data.userId == request.auth.uid;
+      allow update: if isSignedIn()
+        && isValidId(activityId)
+        && existing().userId == request.auth.uid
+        && isValidResourceActivity(incoming())
+        && incoming().userId == existing().userId
+        && incoming().resourceId == existing().resourceId
+        && incoming().lastAccessedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'lastAccessedAt',
+          'accessCount'
+        ]);
+      allow delete: if isSignedIn() && isValidId(activityId) && existing().userId == request.auth.uid;
+    }
+
+    // Repository Administrators (read-own or admin; admin-only mutations)
+    match /admins/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(userId)
+        && isValidAdminDoc(incoming())
+        && incoming().userId == userId
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // Central Cambridge Qualifications (active read for signed-in students; admin-managed writes)
+    match /catalogue_qualifications/{qualificationId} {
+      allow get: if isSignedIn() && isValidId(qualificationId) && (existing().isActive == true || isAdmin());
+      allow list: if isSignedIn() && (resource.data.isActive == true || isAdmin());
+      allow create: if isAdmin()
+        && isValidId(qualificationId)
+        && isValidCatalogueQualification(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(qualificationId)
+        && isValidCatalogueQualification(incoming())
+        && incoming().board == existing().board
+        && incoming().qualification == existing().qualification
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name',
+          'description',
+          'displayOrder',
+          'isActive',
+          'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(qualificationId);
+    }
+
+    // Central Cambridge Catalogue Subjects
+    match /catalogue_subjects/{subjectId} {
+      allow get: if isSignedIn() && isValidId(subjectId) && (existing().isActive == true || isAdmin());
+      allow list: if isSignedIn() && (resource.data.isActive == true || isAdmin());
+      allow create: if isAdmin()
+        && isValidId(subjectId)
+        && isValidCatalogueSubject(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/catalogue_qualifications/$(incoming().qualificationId));
+      allow update: if isAdmin()
+        && isValidId(subjectId)
+        && isValidCatalogueSubject(incoming())
+        && incoming().qualificationId == existing().qualificationId
+        && incoming().board == existing().board
+        && incoming().qualification == existing().qualification
+        && incoming().subjectCode == existing().subjectCode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'subjectName',
+          'subjectGroup',
+          'officialInfoUrl',
+          'isActive',
+          'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(subjectId);
+    }
+
+    // Central Cambridge Catalogue Syllabuses
+    match /catalogue_syllabuses/{syllabusId} {
+      allow get: if isSignedIn() && isValidId(syllabusId) && (existing().isActive == true || isAdmin());
+      allow list: if isSignedIn() && (resource.data.isActive == true || isAdmin());
+      allow create: if isAdmin()
+        && isValidId(syllabusId)
+        && isValidCatalogueSyllabus(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/catalogue_subjects/$(incoming().subjectId));
+      allow update: if isAdmin()
+        && isValidId(syllabusId)
+        && isValidCatalogueSyllabus(incoming())
+        && incoming().qualificationId == existing().qualificationId
+        && incoming().subjectId == existing().subjectId
+        && incoming().board == existing().board
+        && incoming().qualification == existing().qualification
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'subjectCode',
+          'syllabusCode',
+          'syllabusVersion',
+          'effectiveFromYear',
+          'effectiveToYear',
+          'officialSyllabusUrl',
+          'isActive',
+          'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(syllabusId);
+    }
+
+    // Central Cambridge Examination Sessions
+    match /exam_sessions/{sessionId} {
+      allow get: if isSignedIn() && isValidId(sessionId) && (existing().isActive == true || isAdmin());
+      allow list: if isSignedIn() && (resource.data.isActive == true || isAdmin());
+      allow create: if isAdmin()
+        && isValidId(sessionId)
+        && isValidExamSession(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/catalogue_qualifications/$(incoming().qualificationId));
+      allow update: if isAdmin()
+        && isValidId(sessionId)
+        && isValidExamSession(incoming())
+        && incoming().board == existing().board
+        && incoming().qualificationId == existing().qualificationId
+        && incoming().qualification == existing().qualification
+        && incoming().year == existing().year
+        && incoming().session == existing().session
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'sessionCode',
+          'label',
+          'isActive',
+          'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(sessionId);
+    }
+
+    // Central Cambridge Paper Components
+    match /paper_components/{componentId} {
+      allow get: if isSignedIn() && isValidId(componentId) && (existing().isActive == true || isAdmin());
+      allow list: if isSignedIn() && (resource.data.isActive == true || isAdmin());
+      allow create: if isAdmin()
+        && isValidId(componentId)
+        && isValidPaperComponent(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/catalogue_subjects/$(incoming().subjectId));
+      allow update: if isAdmin()
+        && isValidId(componentId)
+        && isValidPaperComponent(incoming())
+        && incoming().qualificationId == existing().qualificationId
+        && incoming().subjectId == existing().subjectId
+        && incoming().subjectCode == existing().subjectCode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'syllabusId',
+          'paperNumber',
+          'variant',
+          'componentCode',
+          'title',
+          'assessmentType',
+          'durationMinutes',
+          'totalMarks',
+          'isActive',
+          'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(componentId);
+    }
+
+    // Authorised Resource Sources & Adapter Registry
+    match /resource_sources/{sourceId} {
+      allow get: if isSignedIn() && isValidId(sourceId) && (existing().isActive == true || isAdmin());
+      allow list: if isSignedIn() && (resource.data.isActive == true || isAdmin());
+      allow create: if isAdmin()
+        && isValidId(sourceId)
+        && isValidResourceSource(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(sourceId)
+        && isValidResourceSource(incoming())
+        && incoming().adapterKey == existing().adapterKey
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name',
+          'providerType',
+          'baseUrl',
+          'attributionText',
+          'termsSummary',
+          'supportsInlineEmbed',
+          'hasPublicApi',
+          'redistributionPermitted',
+          'availabilityStatus',
+          'isActive',
+          'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(sourceId);
+    }
+
+    // Central Verified Examination Resources (restricted items hidden from non-admins)
+    match /repository_resources/{resourceId} {
+      allow get: if isSignedIn() && isValidId(resourceId) && (existing().isPublicCatalog == true || isAdmin());
+      allow list: if isSignedIn() && (resource.data.isPublicCatalog == true || isAdmin());
+      allow create: if isAdmin()
+        && isValidId(resourceId)
+        && isValidRepositoryResource(incoming())
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && repositoryResourceRelationsValid(incoming());
+      allow update: if isAdmin()
+        && isValidId(resourceId)
+        && isValidRepositoryResource(incoming())
+        && incoming().board == existing().board
+        && incoming().qualificationId == existing().qualificationId
+        && incoming().qualification == existing().qualification
+        && incoming().subjectId == existing().subjectId
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && repositoryResourceRelationsValid(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'syllabusId',
+          'syllabusCode',
+          'sessionId',
+          'examYear',
+          'examSession',
+          'componentId',
+          'paperNumber',
+          'paperVariant',
+          'componentCode',
+          'resourceType',
+          'documentTitle',
+          'sourceId',
+          'sourceName',
+          'providerType',
+          'sourceUrl',
+          'allowEmbed',
+          'accessPermission',
+          'isPublicCatalog',
+          'availabilityStatus',
+          'fileFormat',
+          'dedupeKey',
+          'pairedPaperGroupKey',
+          'searchTokens',
+          'notes',
+          'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(resourceId);
+    }
+
+    // Exam Simulator Attempts (terminal states locked against edits)
     match /attempts/{attemptId} {
       allow get: if isSignedIn() && isValidId(attemptId) && existing().userId == request.auth.uid;
       allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
       allow create: if isSignedIn()
         && isValidId(attemptId)
         && isValidAttempt(incoming())
-        && incoming().startedAt == request.time;
+        && incoming().status == 'in_progress'
+        && !('score' in incoming())
+        && !('totalMarks' in incoming())
+        && !('submittedAt' in incoming())
+        && !('abandonedAt' in incoming())
+        && incoming().startedAt == request.time
+        && incoming().lastActiveAt == request.time
+        && incoming().updatedAt == request.time;
       allow update: if isSignedIn()
         && isValidId(attemptId)
         && existing().userId == request.auth.uid
-        && existing().status != 'submitted'
         && isValidAttempt(incoming())
         && incoming().userId == existing().userId
+        && incoming().paperId == existing().paperId
         && incoming().startedAt == existing().startedAt
-        && incoming().diff(existing()).affectedKeys().hasOnly([
-          'durationSeconds',
-          'status',
-          'totalMarks',
-          'score',
-          'answers',
-          'submittedAt'
-        ]);
+        && incoming().updatedAt == request.time
+        && (
+          (
+            existing().status in ['in_progress', 'paused']
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'elapsedSeconds',
+              'status',
+              'questionCount',
+              'answeredCount',
+              'flaggedCount',
+              'lastActiveAt',
+              'pausedAt',
+              'submittedAt',
+              'abandonedAt',
+              'updatedAt'
+            ])
+            && (incoming().status != 'submitted' || incoming().submittedAt == request.time)
+            && (incoming().status != 'abandoned' || incoming().abandonedAt == request.time)
+          )
+          || (
+            existing().status == 'submitted'
+            && incoming().status == 'submitted'
+            && incoming().scoreIsStudentEntered == true
+            && 'score' in incoming()
+            && 'totalMarks' in incoming()
+            && incoming().score <= incoming().totalMarks
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'score',
+              'totalMarks',
+              'scoreIsStudentEntered',
+              'updatedAt'
+            ])
+          )
+        );
       allow delete: if isSignedIn() && isValidId(attemptId) && existing().userId == request.auth.uid;
+    }
+
+    // Exam Attempt Answers (locked once parent attempt is submitted or abandoned)
+    match /answers/{answerId} {
+      allow get: if isSignedIn() && isValidId(answerId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn()
+        && isValidId(answerId)
+        && isValidAnswer(incoming())
+        && parentAttemptIsActiveOwned(incoming().attemptId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn()
+        && isValidId(answerId)
+        && existing().userId == request.auth.uid
+        && parentAttemptIsActiveOwned(existing().attemptId)
+        && isValidAnswer(incoming())
+        && incoming().userId == existing().userId
+        && incoming().attemptId == existing().attemptId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'questionReference',
+          'displayOrder',
+          'answerType',
+          'content',
+          'flaggedForReview',
+          'updatedAt'
+        ]);
+      allow delete: if isSignedIn()
+        && isValidId(answerId)
+        && existing().userId == request.auth.uid
+        && parentAttemptIsActiveOwned(existing().attemptId);
+    }
+
+    // Student-Entered Manual Scores (only allowed on submitted owned attempts)
+    match /scores/{scoreId} {
+      allow get: if isSignedIn() && isValidId(scoreId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn()
+        && isValidId(scoreId)
+        && isValidScore(incoming())
+        && parentAttemptIsSubmittedOwned(incoming().attemptId)
+        && incoming().recordedAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn()
+        && isValidId(scoreId)
+        && existing().userId == request.auth.uid
+        && parentAttemptIsSubmittedOwned(existing().attemptId)
+        && isValidScore(incoming())
+        && incoming().userId == existing().userId
+        && incoming().attemptId == existing().attemptId
+        && incoming().recordedAt == existing().recordedAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'awardedMarks',
+          'totalMarks',
+          'percentage',
+          'markingMethod',
+          'isStudentEntered',
+          'gradeNote',
+          'notes',
+          'updatedAt'
+        ]);
+      allow delete: if isSignedIn() && isValidId(scoreId) && existing().userId == request.auth.uid;
     }
 
     // Mistake Intelligence

@@ -3,15 +3,12 @@ import {
   ATTEMPT_STATUSES,
   CONFIDENCE_LEVELS,
   EXAM_BOARDS,
-  EXAM_SESSIONS,
   GROUP_ROLES,
   GROUP_VISIBILITIES,
   MISTAKE_CATEGORIES,
   MISTAKE_DETECTION_SOURCES,
   MISTAKE_STATUSES,
   QUALIFICATIONS,
-  RESOURCE_SOURCE_TYPES,
-  RESOURCE_TYPES,
 } from './constants';
 
 export const FIREBASE_ID_REGEX = /^[a-zA-Z0-9_-]+$/;
@@ -60,6 +57,8 @@ export const profileSchema = z.object({
   qualification: z.enum(QUALIFICATIONS),
   timezone: z.string().trim().min(1).max(64).default('UTC'),
   dailyGoalMinutes: z.number().int().min(10).max(600).default(45),
+  onboardingCompleted: z.boolean().default(false),
+  onboardingStep: z.number().int().min(1).max(6).default(1),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
 });
@@ -80,6 +79,8 @@ export const profileUpdateSchema = z.object({
     .int('Daily goal must be a whole number of minutes.')
     .min(10, 'Daily goal must be at least 10 minutes.')
     .max(600, 'Daily goal cannot exceed 600 minutes.'),
+  onboardingCompleted: z.boolean().optional(),
+  onboardingStep: z.number().int().min(1).max(6).optional(),
 });
 
 export type ProfileUpdatePayload = z.infer<typeof profileUpdateSchema>;
@@ -105,23 +106,6 @@ export const signUpEmailSchema = z.object({
 export const passwordRecoverySchema = z.object({
   email: z.string().trim().email('Enter a valid email address.'),
 });
-
-export const resourceSchema = z.object({
-  id: firebaseIdSchema,
-  subjectId: firebaseIdSchema,
-  syllabusId: firebaseIdSchema.nullable(),
-  resourceType: z.enum(RESOURCE_TYPES),
-  title: z.string().trim().min(1).max(160),
-  year: z.number().int().min(2000).max(2100).nullable(),
-  session: z.enum(EXAM_SESSIONS).nullable(),
-  variant: z.string().max(12).nullable(),
-  component: z.string().max(24).nullable(),
-  externalUrl: z.string().url().nullable(),
-  sourceType: z.enum(RESOURCE_SOURCE_TYPES),
-  isSampleData: z.boolean().default(false),
-});
-
-export type Resource = z.infer<typeof resourceSchema>;
 
 export const attemptSchema = z.object({
   id: firebaseIdSchema,

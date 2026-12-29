@@ -23,6 +23,7 @@ import {
   SkeletonCard,
 } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
+import { formatAppError, formatAuthError } from '../../lib/firebase';
 import { useRouter } from '../../lib/router';
 
 const COMMON_TIMEZONES = [
@@ -89,9 +90,7 @@ function ProfilePreferencesForm({
       await onSave(parsed.data);
       setSaveMessage('Your profile preferences were saved to Firestore.');
     } catch (error) {
-      setSaveError(
-        error instanceof Error ? error.message : 'Could not update profile preferences.',
-      );
+      setSaveError(formatAppError(error));
     } finally {
       setSaving(false);
     }
@@ -195,12 +194,16 @@ export function ProfileView() {
   } = useAuth();
 
   const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState<string | null>(null);
 
   const handleSignOut = async () => {
+    setSignOutError(null);
     setSigningOut(true);
     try {
       await signOut();
       navigate('/auth');
+    } catch (error) {
+      setSignOutError(formatAuthError(error));
     } finally {
       setSigningOut(false);
     }
@@ -226,6 +229,18 @@ export function ProfileView() {
       />
 
       <div className="space-y-6">
+        {dbConnected === false && (
+          <Alert
+            variant="warning"
+            title="Cloud Firestore appears offline"
+            description="Your device could not reach Firestore. Check your internet connection before saving changes."
+          />
+        )}
+
+        {signOutError && (
+          <Alert variant="danger" title="Sign out failed" description={signOutError} />
+        )}
+
         {profileError && (
           <Alert
             variant="danger"

@@ -5,6 +5,7 @@ import {
   FileText,
   Layers,
   LayoutDashboard,
+  Library,
   Settings,
   Sparkles,
   Target,
@@ -26,6 +27,8 @@ export function NavIcon({
       return <LayoutDashboard className={className} aria-hidden="true" />;
     case 'file-text':
       return <FileText className={className} aria-hidden="true" />;
+    case 'library':
+      return <Library className={className} aria-hidden="true" />;
     case 'timer':
       return <Timer className={className} aria-hidden="true" />;
     case 'book-open':

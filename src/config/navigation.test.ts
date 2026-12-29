@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { APP_ROUTES, MOBILE_BOTTOM_NAV_PATHS, findRouteByPath, normalizePath } from './navigation';
 
 describe('navigation configuration', () => {
-  it('defines all 12 primary routes from UI-UX-SPEC', () => {
-    expect(APP_ROUTES).toHaveLength(12);
+  it('defines all 13 primary routes including Cambridge Repository', () => {
+    expect(APP_ROUTES).toHaveLength(13);
     const uniquePaths = new Set(APP_ROUTES.map((r) => r.path));
-    expect(uniquePaths.size).toBe(12);
+    expect(uniquePaths.size).toBe(13);
+    expect(findRouteByPath('/repository')?.label).toBe('Cambridge Repository');
   });
 
   it('normalizes trailing slashes and resolves routes cleanly', () => {
