@@ -1,6 +1,6 @@
 {
-  "name": "",
-  "description": "",
+  "name": "PaperPilot",
+  "description": "Free Cambridge IGCSE and O-Level exam preparation platform with paper organisation, attempt tracking, and Mistake Intelligence.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
